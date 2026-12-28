@@ -1,0 +1,84 @@
+# NativeReel — Shopify app configuration
+# Fill client_id via `shopify app config link`. Do not commit secrets.
+
+name = "NativeReel"
+client_id = ""
+application_url = "https://localhost"
+embedded = true
+
+[access_scopes]
+scopes = "read_products,write_products,read_files,write_files"
+
+[auth]
+redirect_urls = [
+  "https://localhost/auth/callback",
+  "https://localhost/auth/shopify/callback",
+  "https://localhost/api/auth/callback"
+]
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  [[webhooks.subscriptions]]
+  topics = ["app/scopes_update"]
+  uri = "/webhooks/app/scopes_update"
+
+  [[webhooks.subscriptions]]
+  topics = ["app_subscriptions/update"]
+  uri = "/webhooks/app/subscriptions_update"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/data_request"
+  compliance_topics = ["customers/data_request"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/redact"
+  compliance_topics = ["customers/redact"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/redact"
+  compliance_topics = ["shop/redact"]
+
+[app_proxy]
+url = "/proxy"
+subpath = "nativereel"
+prefix = "apps"
+
+[build]
+automatically_update_urls_on_dev = true
+include_config_on_deploy = true
+
+# App-owned metafields in the $app:nativereel namespace.
+# Liquid in the theme extension reads shop.metafields["$app:nativereel"].*
+
+[shop.metafields.nativereel.widgets]
+name = "NativeReel widgets"
+description = "Storefront reel configuration rendered by the NativeReel theme extension"
+type = "json"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+
+[shop.metafields.nativereel.settings]
+name = "NativeReel settings"
+description = "Plan flags and default widget appearance for the storefront"
+type = "json"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+
+[product.metafields.nativereel.reel]
+name = "NativeReel product reel"
+description = "Shoppable reel configuration for this product"
+type = "json"
+access.admin = "merchant_read"
+access.storefront = "public_read"
+
+[collection.metafields.nativereel.reel]
+name = "NativeReel collection reel"
+description = "Shoppable reel configuration for this collection"
+type = "json"
+access.admin = "merchant_read"
+access.storefront = "public_read"

@@ -1,0 +1,9 @@
+.cache
+build
+node_modules
+.env
+.env.*
+.shopify
+coverage
+prisma/sqlite/dev.sqlite
+prisma/sqlite/dev.sqlite-journal

@@ -1,0 +1,56 @@
+{%- liquid
+  assign nr_payload = shop.metafields["$app:nativereel"].widgets.value
+  assign nr_settings = shop.metafields["$app:nativereel"].settings.value
+  assign nr_position = block.settings.position | default: 'bottom-right'
+-%}
+
+<div
+  class="nativereel nativereel--bubble nativereel--{{ nr_position }}"
+  data-nativereel
+  data-nativereel-mode="bubble"
+  style="--nr-accent: {{ block.settings.accent | default: '#111111' }};"
+  {{ block.shopify_attributes }}
+>
+  {%- if nr_payload != blank -%}
+    <script type="application/json" data-nativereel-config>
+      {{ nr_payload | json }}
+    </script>
+    {%- if nr_settings != blank -%}
+      <script type="application/json" data-nativereel-settings>
+        {{ nr_settings | json }}
+      </script>
+    {%- endif -%}
+    <button type="button" class="nativereel__fab" data-nativereel-open aria-label="{{ 'nativereel.bubble_name' | t }}">
+      <span class="nativereel__fab-poster" data-nativereel-fab-poster></span>
+    </button>
+  {%- elsif request.design_mode -%}
+    <p class="nativereel__empty">{{ 'nativereel.empty' | t }}</p>
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "Shoppable bubble",
+  "target": "body",
+  "stylesheet": "nativereel.css",
+  "javascript": "nativereel.js",
+  "settings": [
+    {
+      "type": "select",
+      "id": "position",
+      "label": "Position",
+      "default": "bottom-right",
+      "options": [
+        { "value": "bottom-right", "label": "Bottom right" },
+        { "value": "bottom-left", "label": "Bottom left" }
+      ]
+    },
+    {
+      "type": "color",
+      "id": "accent",
+      "label": "Accent",
+      "default": "#111111"
+    }
+  ]
+}
+{% endschema %}

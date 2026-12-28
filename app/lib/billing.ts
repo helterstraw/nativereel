@@ -1,0 +1,204 @@
+import type { BillingStatus, Feature, PlanTier } from "./types";
+
+export const TRIAL_DAYS = 14;
+
+export type PlanDefinition = {
+  id: PlanTier;
+  name: string;
+  priceUsd: number;
+  trialDays: number;
+  description: string;
+  features: Record<Feature, boolean>;
+};
+
+export const PLANS: Record<PlanTier, PlanDefinition> = {
+  FREE: {
+    id: "FREE",
+    name: "NativeReel Preview",
+    priceUsd: 0,
+    trialDays: 0,
+    description:
+      "Development and preview mode with a storefront watermark. Use this on a development store before approving a paid plan.",
+    features: {
+      unlimitedVideos: true,
+      watermarkFree: false,
+      singleProductTag: true,
+      multiProductTagging: false,
+      clickAnalytics: false,
+    },
+  },
+  STARTER: {
+    id: "STARTER",
+    name: "NativeReel Starter",
+    priceUsd: 9,
+    trialDays: TRIAL_DAYS,
+    description:
+      "Unlimited Shopify-hosted videos and views, zero watermarks, single-product Add to Cart tagging.",
+    features: {
+      unlimitedVideos: true,
+      watermarkFree: true,
+      singleProductTag: true,
+      multiProductTagging: false,
+      clickAnalytics: false,
+    },
+  },
+  PRO: {
+    id: "PRO",
+    name: "NativeReel Pro",
+    priceUsd: 19,
+    trialDays: TRIAL_DAYS,
+    description:
+      "Everything in Starter, plus multi-product tagging and click analytics.",
+    features: {
+      unlimitedVideos: true,
+      watermarkFree: true,
+      singleProductTag: true,
+      multiProductTagging: true,
+      clickAnalytics: true,
+    },
+  },
+};
+
+const ACTIVE_STATUSES: BillingStatus[] = ["TRIAL", "ACTIVE", "DEV"];
+
+export function isPaidPlan(plan: PlanTier): boolean {
+  return plan === "STARTER" || plan === "PRO";
+}
+
+export function isBillingActive(
+  plan: PlanTier,
+  status: BillingStatus,
+  previewMode: boolean,
+): boolean {
+  if (previewMode || plan === "FREE" || status === "DEV") {
+    return true;
+  }
+  return isPaidPlan(plan) && ACTIVE_STATUSES.includes(status);
+}
+
+export function canUseFeature(
+  plan: PlanTier,
+  status: BillingStatus,
+  previewMode: boolean,
+  feature: Feature,
+): boolean {
+  if (!isBillingActive(plan, status, previewMode)) {
+    return false;
+  }
+  if (previewMode && plan === "FREE") {
+    return PLANS.FREE.features[feature] || feature === "unlimitedVideos";
+  }
+  return PLANS[plan].features[feature];
+}
+
+export function watermarkForPlan(plan: PlanTier, previewMode: boolean): boolean {
+  if (previewMode && plan === "FREE") {
+    return true;
+  }
+  return !PLANS[plan].features.watermarkFree;
+}
+
+export function resolvePlanFromSubscriptionName(name: string | null | undefined): PlanTier {
+  const normalised = (name || "").toLowerCase();
+  if (normalised.includes("pro")) {
+    return "PRO";
+  }
+  if (normalised.includes("starter") || normalised.includes("nativereel")) {
+    return "STARTER";
+  }
+  return "FREE";
+}
+
+export function mapShopifySubscriptionStatus(
+  status: string | null | undefined,
+  trialDaysRemaining?: number | null,
+): BillingStatus {
+  switch ((status || "").toUpperCase()) {
+    case "ACTIVE":
+      return trialDaysRemaining && trialDaysRemaining > 0 ? "TRIAL" : "ACTIVE";
+    case "PENDING":
+      return "PENDING";
+    case "FROZEN":
+      return "FROZEN";
+    case "CANCELLED":
+    case "CANCELED":
+      return "CANCELLED";
+    case "DECLINED":
+      return "DECLINED";
+    case "EXPIRED":
+      return "EXPIRED";
+    default:
+      return "NONE";
+  }
+}
+
+export function billingTestFlag(env: NodeJS.ProcessEnv = process.env): boolean {
+  return String(env.SHOPIFY_BILLING_TEST || "").toLowerCase() === "true";
+}
+
+export function isPreviewShop(
+  shop: string,
+  partnerDevelopment: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (partnerDevelopment) {
+    return true;
+  }
+  const listed = (env.NATIVEREEL_PREVIEW_SHOPS || "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return listed.includes(shop.toLowerCase());
+}
+
+export function subscriptionCreateVariables(options: {
+  plan: Exclude<PlanTier, "FREE">;
+  returnUrl: string;
+  test: boolean;
+}) {
+  const plan = PLANS[options.plan];
+  return {
+    name: plan.name,
+    returnUrl: options.returnUrl,
+    trialDays: plan.trialDays,
+    test: options.test,
+    replacementBehavior: "STANDARD" as const,
+    lineItems: [
+      {
+        plan: {
+          appRecurringPricingDetails: {
+            price: {
+              amount: plan.priceUsd,
+              currencyCode: "USD",
+            },
+            interval: "EVERY_30_DAYS",
+          },
+        },
+      },
+    ],
+  };
+}
+
+export function assertPlanSelection(plan: string): PlanTier {
+  if (plan === "STARTER" || plan === "PRO" || plan === "FREE") {
+    return plan;
+  }
+  throw new Error("Unknown NativeReel plan");
+}
+
+export function asPlanTier(plan: string | null | undefined): PlanTier {
+  if (plan === "STARTER" || plan === "PRO" || plan === "FREE") {
+    return plan;
+  }
+  return "FREE";
+}
+
+export function gatedFeatureMessage(feature: Feature): string {
+  if (feature === "multiProductTagging" || feature === "clickAnalytics") {
+    return "Upgrade to NativeReel Pro to use this feature.";
+  }
+  if (feature === "watermarkFree") {
+    return "Start the Starter or Pro trial to remove the preview watermark.";
+  }
+  return "Choose a NativeReel plan to continue.";
+}

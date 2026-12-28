@@ -1,0 +1,23 @@
+.nativereel{--nr-accent:#111;box-sizing:border-box;color:inherit;font:inherit}
+.nativereel *,.nativereel *:before,.nativereel *:after{box-sizing:border-box}
+.nativereel__empty{margin:0;padding:12px;border:1px dashed #bbb;border-radius:8px}
+.nativereel__track{display:flex;gap:12px;overflow:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.nativereel--inline .nativereel__track{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));overflow:visible}
+.nativereel__card{position:relative;flex:0 0 42%;max-width:220px;scroll-snap-align:start;border:0;padding:0;background:#111;border-radius:12px;overflow:hidden;cursor:pointer}
+.nativereel--inline .nativereel__card{flex:none;max-width:none;width:100%}
+.nativereel__media{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;background:#111}
+.nativereel[data-ratio="1 / 1"] .nativereel__media,.nativereel__card[data-ratio="1 / 1"] .nativereel__media{aspect-ratio:1/1}
+.nativereel[data-ratio="16 / 9"] .nativereel__media,.nativereel__card[data-ratio="16 / 9"] .nativereel__media{aspect-ratio:16/9}
+.nativereel__play{position:absolute;inset:auto 8px 8px auto;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:4px 8px;font-size:12px}
+.nativereel__fab{position:fixed;z-index:40;width:72px;height:72px;border:0;border-radius:50%;padding:0;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;background:var(--nr-accent)}
+.nativereel--bottom-right .nativereel__fab{right:16px;bottom:16px}
+.nativereel--bottom-left .nativereel__fab{left:16px;bottom:16px}
+.nativereel__fab-poster,.nativereel__fab img{display:block;width:100%;height:100%;object-fit:cover}
+.nativereel__modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
+.nativereel__sheet{width:min(420px,100%);max-height:92vh;background:#000;color:#fff;border-radius:16px 16px 0 0;overflow:hidden;position:relative}
+.nativereel__sheet video{display:block;width:100%;max-height:78vh;background:#000;aspect-ratio:9/16;object-fit:contain}
+.nativereel__bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px}
+.nativereel__btn{appearance:none;border:0;border-radius:999px;padding:10px 14px;background:var(--nr-accent);color:#fff;font:inherit;cursor:pointer}
+.nativereel__btn--ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35)}
+.nativereel__mark{position:absolute;left:8px;top:8px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;padding:3px 6px;border-radius:6px}
+@media (min-width:750px){.nativereel__modal{align-items:center}.nativereel__sheet{border-radius:16px}.nativereel__card{flex-basis:180px}}

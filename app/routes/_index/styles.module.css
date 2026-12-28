@@ -1,0 +1,87 @@
+.index {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  width: 100%;
+  text-align: center;
+  padding: 1rem;
+  font-family: Inter, system-ui, sans-serif;
+  background: #0f1115;
+  color: #f5f5f5;
+}
+
+.heading,
+.text {
+  padding: 0;
+  margin: 0;
+}
+
+.heading {
+  font-size: 2.4rem;
+}
+
+.text {
+  font-size: 1.15rem;
+  padding-bottom: 2rem;
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.content {
+  display: grid;
+  gap: 2rem;
+}
+
+.form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  gap: 1rem;
+}
+
+.label {
+  display: grid;
+  gap: 0.2rem;
+  max-width: 20rem;
+  text-align: left;
+  font-size: 1rem;
+}
+
+.input {
+  padding: 0.4rem;
+}
+
+.button {
+  padding: 0.4rem 0.8rem;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  padding-top: 1rem;
+  margin: 0;
+  display: flex;
+  gap: 2rem;
+  justify-content: center;
+}
+
+.list > li {
+  max-width: 20rem;
+  text-align: left;
+}
+
+a {
+  color: #9ad0ff;
+}
+
+@media only screen and (max-width: 50rem) {
+  .list {
+    display: block;
+  }
+
+  .list > li {
+    padding-bottom: 1rem;
+  }
+}

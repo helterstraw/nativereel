@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model ShopSettings {
+  id                    String    @id @default(cuid())
+  shop                  String    @unique
+  planTier              String    @default("FREE")
+  billingStatus         String    @default("NONE")
+  trialEndsAt           DateTime?
+  subscriptionId        String?
+  defaultLayout         String    @default("INLINE")
+  defaultAspectRatio    String    @default("RATIO_9_16")
+  defaultAutoplayMuted  Boolean   @default(true)
+  accentColor           String    @default("#111111")
+  bubblePosition        String    @default("bottom-right")
+  watermarkEnabled      Boolean   @default(true)
+  previewMode           Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model ReelWidget {
+  id             String      @id @default(cuid())
+  shop           String
+  name           String
+  placement      String
+  layoutStyle    String
+  aspectRatio    String      @default("RATIO_9_16")
+  autoplayMuted  Boolean     @default(true)
+  productGid     String?
+  collectionGid  String?
+  enabled        Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  videos         ReelVideo[]
+  stats          ReelStat[]
+
+  @@index([shop])
+}
+
+model ReelVideo {
+  id              String     @id @default(cuid())
+  widgetId        String
+  shopifyFileGid  String
+  hlsUrl          String?
+  mp4Url          String?
+  posterUrl       String?
+  durationMs      Int?
+  sortOrder       Int        @default(0)
+  productGid      String?
+  variantGid      String?
+  productTitle    String?
+  productHandle   String?
+  variantTitle    String?
+  priceAmount     String?
+  currencyCode    String?
+  extraProducts   String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  widget          ReelWidget @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+
+  @@index([widgetId])
+}
+
+model ReelStat {
+  id               String     @id @default(cuid())
+  shop             String
+  widgetId         String
+  date             String
+  impressions      Int        @default(0)
+  plays            Int        @default(0)
+  addToCartClicks  Int        @default(0)
+  widget           ReelWidget @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+
+  @@unique([shop, widgetId, date])
+  @@index([shop, date])
+}

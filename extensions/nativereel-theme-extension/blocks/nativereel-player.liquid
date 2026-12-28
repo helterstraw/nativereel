@@ -1,0 +1,71 @@
+{%- liquid
+  assign nr_payload = nil
+  if block.settings.product != blank
+    assign nr_payload = block.settings.product.metafields["$app:nativereel"].reel.value
+  endif
+  if nr_payload == blank and collection != blank
+    assign nr_payload = collection.metafields["$app:nativereel"].reel.value
+  endif
+  if nr_payload == blank
+    assign nr_payload = shop.metafields["$app:nativereel"].widgets.value
+  endif
+  assign nr_settings = shop.metafields["$app:nativereel"].settings.value
+-%}
+
+<div
+  class="nativereel nativereel--{{ block.settings.layout }}"
+  data-nativereel
+  data-nativereel-mode="{{ block.settings.layout }}"
+  style="--nr-accent: {{ block.settings.accent | default: '#111111' }};"
+  {{ block.shopify_attributes }}
+>
+  {%- if nr_payload != blank -%}
+    <script type="application/json" data-nativereel-config>
+      {{ nr_payload | json }}
+    </script>
+    {%- if nr_settings != blank -%}
+      <script type="application/json" data-nativereel-settings>
+        {{ nr_settings | json }}
+      </script>
+    {%- endif -%}
+    <div class="nativereel__track" data-nativereel-track></div>
+  {%- elsif request.design_mode -%}
+    <p class="nativereel__empty">{{ 'nativereel.empty' | t }}</p>
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "Shoppable reel",
+  "target": "content",
+  "stylesheet": "nativereel.css",
+  "javascript": "nativereel.js",
+  "enabled_on": {
+    "templates": ["product", "collection", "index", "page"]
+  },
+  "settings": [
+    {
+      "type": "product",
+      "id": "product",
+      "label": "Product",
+      "autofill": true
+    },
+    {
+      "type": "select",
+      "id": "layout",
+      "label": "Layout",
+      "default": "inline",
+      "options": [
+        { "value": "inline", "label": "Inline reel" },
+        { "value": "carousel", "label": "Carousel" }
+      ]
+    },
+    {
+      "type": "color",
+      "id": "accent",
+      "label": "Accent",
+      "default": "#111111"
+    }
+  ]
+}
+{% endschema %}

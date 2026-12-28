@@ -1,0 +1,10 @@
+{
+  "nativereel": {
+    "player_name": "Shoppable reel",
+    "bubble_name": "Shoppable bubble",
+    "empty": "Add a NativeReel in the app, then refresh this preview.",
+    "add_to_cart": "Add to cart",
+    "unmute": "Tap for sound",
+    "close": "Close"
+  }
+}
