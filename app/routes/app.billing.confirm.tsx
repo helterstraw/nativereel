@@ -9,7 +9,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const billing = await syncBillingFromShopify(admin, session.shop);
   await syncShopMetafields(admin, session.shop, billing.shopId);
-  return redirect("/app/billing");
+
+  const url = new URL(request.url);
+  const chargeId = url.searchParams.get("charge_id");
+  if (!chargeId) {
+    return redirect("/app/billing?declined=1");
+  }
+  return redirect("/app/billing?approved=1");
 };
 
 export const headers: HeadersFunction = (headersArgs) => {

@@ -7,9 +7,12 @@ import {
   isBillingActive,
   mapShopifySubscriptionStatus,
   resolvePlanFromSubscriptionName,
+  planActionLabel,
   subscriptionCreateVariables,
   watermarkForPlan,
 } from "../app/lib/billing";
+import { billingReturnUrl, resolveRequestOrigin } from "../app/lib/app-url";
+import { shouldRequestReview } from "../app/lib/review";
 
 describe("billing plan selection", () => {
   it("exposes Starter at $9 and Pro at $19 with 14-day trials", () => {
@@ -62,5 +65,65 @@ describe("subscription gating", () => {
   it("reads the SHOPIFY_BILLING_TEST flag", () => {
     expect(billingTestFlag({ SHOPIFY_BILLING_TEST: "true" })).toBe(true);
     expect(billingTestFlag({ SHOPIFY_BILLING_TEST: "false" })).toBe(false);
+  });
+
+  it("labels self-serve upgrade and downgrade actions", () => {
+    expect(
+      planActionLabel({
+        target: "PRO",
+        currentPlan: "STARTER",
+        hasActiveSubscription: true,
+      }),
+    ).toBe("Upgrade to NativeReel Pro");
+    expect(
+      planActionLabel({
+        target: "STARTER",
+        currentPlan: "PRO",
+        hasActiveSubscription: true,
+      }),
+    ).toBe("Downgrade to NativeReel Starter");
+  });
+
+  it("omits a second trial when changing an existing plan", () => {
+    const vars = subscriptionCreateVariables({
+      plan: "PRO",
+      returnUrl: "https://app.example/app/billing/confirm?shop=demo.myshopify.com",
+      test: true,
+      changingPlan: true,
+    });
+    expect("trialDays" in vars).toBe(false);
+    expect(vars.replacementBehavior).toBe("APPLY_IMMEDIATELY");
+  });
+});
+
+describe("billing return URLs", () => {
+  it("derives the return URL from the current request host and shop", () => {
+    const request = new Request("https://nativereel.example/app/billing", {
+      headers: {
+        "x-forwarded-host": "nativereel.example",
+        "x-forwarded-proto": "https",
+      },
+    });
+    expect(resolveRequestOrigin(request)).toBe("https://nativereel.example");
+    expect(billingReturnUrl(request, "demo.myshopify.com")).toBe(
+      "https://nativereel.example/app/billing/confirm?shop=demo.myshopify.com",
+    );
+  });
+});
+
+describe("review prompt gating", () => {
+  it("requests a review only after the first publish and only once", () => {
+    expect(
+      shouldRequestReview({ firstPublish: true, reviewPromptedAt: null }),
+    ).toBe(true);
+    expect(
+      shouldRequestReview({
+        firstPublish: true,
+        reviewPromptedAt: new Date(),
+      }),
+    ).toBe(false);
+    expect(
+      shouldRequestReview({ firstPublish: false, reviewPromptedAt: null }),
+    ).toBe(false);
   });
 });

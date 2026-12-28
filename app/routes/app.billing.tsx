@@ -14,20 +14,28 @@ import {
 } from "../lib/graphql.server";
 import {
   PLANS,
+  asPlanTier,
   assertPlanSelection,
   billingTestFlag,
+  isActivePaidStatus,
+  planActionLabel,
   subscriptionCreateVariables,
 } from "../lib/billing";
+import { billingReturnUrl } from "../lib/app-url";
+import type { PlanTier } from "../lib/types";
 import prisma from "../db.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const billing = await syncBillingFromShopify(admin, session.shop);
+  const url = new URL(request.url);
   return {
     settings: billing.settings,
     subscription: billing.subscription,
     testMode: billingTestFlag() || billing.partnerDevelopment,
     plans: [PLANS.STARTER, PLANS.PRO],
+    declined: url.searchParams.get("declined") === "1" || billing.settings.billingStatus === "DECLINED",
+    approved: url.searchParams.get("approved") === "1",
   };
 };
 
@@ -38,13 +46,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const intent = String(form.get("intent") || "");
 
   if (intent === "preview") {
+    if (billing.subscription?.id) {
+      const data = await adminGraphql<{
+        appSubscriptionCancel: { userErrors: Array<{ message: string }> };
+      }>(admin, APP_SUBSCRIPTION_CANCEL, { id: billing.subscription.id });
+      if (data.appSubscriptionCancel.userErrors.length) {
+        return {
+          error: data.appSubscriptionCancel.userErrors[0].message,
+          confirmationUrl: null,
+        };
+      }
+    }
     await prisma.shopSettings.update({
       where: { shop: session.shop },
       data: {
         planTier: "FREE",
-        billingStatus: "DEV",
+        billingStatus: billing.partnerDevelopment ? "DEV" : "NONE",
         previewMode: true,
         watermarkEnabled: true,
+        subscriptionId: null,
       },
     });
     return { confirmationUrl: null, error: null, preview: true };
@@ -60,20 +80,36 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         confirmationUrl: null,
       };
     }
+    await prisma.shopSettings.update({
+      where: { shop: session.shop },
+      data: {
+        planTier: "FREE",
+        billingStatus: "CANCELLED",
+        previewMode: billing.partnerDevelopment,
+        watermarkEnabled: true,
+        subscriptionId: null,
+      },
+    });
     await syncBillingFromShopify(admin, session.shop);
     return { confirmationUrl: null, error: null };
   }
 
   const plan = assertPlanSelection(String(form.get("plan") || ""));
   if (plan === "FREE") {
-    return { error: "Choose Starter or Pro to start a trial.", confirmationUrl: null };
+    return { error: "Choose Starter or Pro to continue.", confirmationUrl: null };
   }
 
-  const appUrl = process.env.SHOPIFY_APP_URL || "";
+  const currentPlan = asPlanTier(billing.settings.planTier);
+  const changingPlan = Boolean(billing.subscription?.id) && currentPlan !== plan;
+  if (billing.subscription?.id && currentPlan === plan) {
+    return { error: null, confirmationUrl: null };
+  }
+
   const variables = subscriptionCreateVariables({
     plan,
-    returnUrl: `${appUrl}/app/billing/confirm`,
+    returnUrl: billingReturnUrl(request, session.shop),
     test: billingTestFlag() || billing.partnerDevelopment,
+    changingPlan,
   });
 
   const data = await adminGraphql<{
@@ -111,9 +147,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export default function BillingPage() {
   const data = useLoaderData<typeof loader>();
+  const currentPlan = asPlanTier(data.settings.planTier);
+  const hasActiveSubscription = Boolean(data.subscription) && isActivePaidStatus(data.settings.billingStatus);
 
   return (
     <s-page heading="Billing">
+      {data.declined ? (
+        <s-banner tone="warning">
+          The Shopify charge was declined or not completed. Choose a plan again
+          below. You do not need to contact support to retry, upgrade, downgrade,
+          or cancel.
+        </s-banner>
+      ) : null}
+      {data.approved ? (
+        <s-banner tone="success">Your NativeReel plan is active.</s-banner>
+      ) : null}
+
       <s-section heading="Current plan">
         <s-paragraph>
           {data.settings.planTier} · {data.settings.billingStatus}
@@ -122,44 +171,62 @@ export default function BillingPage() {
         {data.subscription ? (
           <s-paragraph>
             Shopify subscription {data.subscription.name} is {data.subscription.status}.
+            You can upgrade, downgrade, or cancel from this page.
           </s-paragraph>
         ) : (
           <s-paragraph>
-            No active Shopify subscription. Development stores can stay in free
-            preview mode.
+            No active Shopify subscription. Start a trial, or stay in free preview
+            mode on a development store.
           </s-paragraph>
         )}
       </s-section>
 
       <s-section heading="Plans">
         <s-stack gap="base">
-          {data.plans.map((plan) => (
-            <s-box
-              key={plan.id}
-              padding="base"
-              borderWidth="base"
-              borderRadius="base"
-            >
-              <s-heading>
-                {plan.name} — ${plan.priceUsd}/month
-              </s-heading>
-              <s-paragraph>{plan.description}</s-paragraph>
-              <s-paragraph>Includes a {plan.trialDays}-day free trial.</s-paragraph>
-              <Form method="post">
-                <input type="hidden" name="plan" value={plan.id} />
-                <s-button type="submit" variant="primary">
-                  Start {plan.name} trial
-                </s-button>
-              </Form>
-            </s-box>
-          ))}
+          {data.plans.map((plan) => {
+            const label = planActionLabel({
+              target: plan.id as Exclude<PlanTier, "FREE">,
+              currentPlan,
+              hasActiveSubscription,
+            });
+            const isCurrent = hasActiveSubscription && currentPlan === plan.id;
+            return (
+              <s-box
+                key={plan.id}
+                padding="base"
+                borderWidth="base"
+                borderRadius="base"
+              >
+                <s-heading>
+                  {plan.name} — ${plan.priceUsd}/month
+                </s-heading>
+                <s-paragraph>{plan.description}</s-paragraph>
+                <s-paragraph>
+                  {hasActiveSubscription
+                    ? "Plan changes are billed by Shopify and take effect immediately."
+                    : `Includes a ${plan.trialDays}-day free trial.`}
+                </s-paragraph>
+                {isCurrent ? (
+                  <s-badge tone="success">Current plan</s-badge>
+                ) : (
+                  <Form method="post">
+                    <input type="hidden" name="plan" value={plan.id} />
+                    <s-button type="submit" variant="primary">
+                      {label}
+                    </s-button>
+                  </Form>
+                )}
+              </s-box>
+            );
+          })}
         </s-stack>
       </s-section>
 
       <s-section heading="Development preview">
         <s-paragraph>
           Preview mode keeps NativeReel usable on a development store with a
-          storefront watermark and without a paid subscription.
+          storefront watermark. Choosing preview cancels an active test
+          subscription if one exists.
         </s-paragraph>
         <Form method="post">
           <input type="hidden" name="intent" value="preview" />
@@ -169,6 +236,10 @@ export default function BillingPage() {
 
       {data.subscription ? (
         <s-section heading="Cancel">
+          <s-paragraph>
+            Cancel here to stop the Shopify subscription. Uninstalling NativeReel
+            also cancels billing automatically.
+          </s-paragraph>
           <Form method="post">
             <input type="hidden" name="intent" value="cancel" />
             <s-button type="submit" tone="critical">

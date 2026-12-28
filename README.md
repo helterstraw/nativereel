@@ -12,6 +12,7 @@ This repository is the MVP app. It is **not** published to the Shopify App Store
 - Shopify Billing API plans: Starter $9/month and Pro $19/month, both with a 14-day trial
 - Theme App Extension: `nativereel-player` app block and `nativereel-bubble` app embed
 - Mandatory GDPR webhooks, UK privacy/terms/support pages, Fly.io and Render configs
+- Expiring offline access tokens (`future.expiringOfflineAccessTokens`) with Prisma `refreshToken` / `refreshTokenExpires` storage
 
 ## Requirements
 
@@ -88,6 +89,74 @@ This repository is the MVP app. It is **not** published to the Shopify App Store
 - Optional play / Add to Cart counters use the Shopify app proxy at `/apps/nativereel/stats` **after** interaction, never as a page-load render dependency.
 - Aggregate stats contain no customer PII.
 
+## Offline access tokens (required 1 January 2027)
+
+Public apps must use **expiring** offline access tokens. NativeReel sets:
+
+```ts
+future: {
+  expiringOfflineAccessTokens: true,
+}
+```
+
+in `app/shopify.server.ts`. `@shopify/shopify-app-react-router` then:
+
+1. Requests an expiring offline token (`expires_in` is one hour) plus a refresh token.
+2. Persists `accessToken`, `expires`, `refreshToken`, and `refreshTokenExpires` on the Prisma `Session` model.
+3. Refreshes the token automatically before Admin API calls when it is within five minutes of expiry.
+
+Do not turn this flag off. After the first production deploy, confirm in Dev Dashboard → Logs that GraphQL Admin API requests use token type **Offline, expiring**. Optional: turn on **Admin API token expiry** in the app Settings after that check.
+
+## Shopify IP allowlist (required 15 January 2027)
+
+Public apps without an **enforced** IP allowlist lose Admin API access on 15 January 2027, are uninstalled from merchant stores, and are permanently removed from the App Store. Configure this in the Shopify Dev Dashboard **after** the first approved deploy. Do not invent IP addresses before the host is live.
+
+Shopify checks the source IP of GraphQL Admin API and REST Admin API requests that use the app’s access tokens. Embedded Direct API requests from the admin UI are not rejected by the allowlist. Policies live in Network policies, not in `shopify.app.toml`. Changes can take up to 30 minutes to apply.
+
+### Before you start
+
+1. Deploy NativeReel to the chosen host (Fly.io or Render) only after first-launch approval.
+2. Note the region (`lhr` on Fly, `frankfurt` on Render in the current configs).
+3. Open the app in the Dev Dashboard → **Settings** → **IP allowlist** → **Create policy**.
+
+### Fly.io
+
+Default Fly egress IPs are **not** static. Choose one of these:
+
+1. **Preferred (narrowest):** allocate app-scoped static egress IPs, then allow those addresses.
+   ```bash
+   fly ips allocate-egress --app nativereel -r lhr
+   fly ips list
+   ```
+   Add both the IPv4 and IPv6 addresses from that pair as IP address rules. Allocate one pair per region that runs Machines. Fly currently bills each static egress IPv4 at **$3.60/month**. That cost is not incurred until someone runs the allocate command.
+2. **Fallback if you cannot use static egress:** add a Networks (ASN) rule for Fly.io **AS40509**, and narrow it to the countries the app runs in (for `lhr`, United Kingdom / `GB`). Shopify warns that an ASN is shared with every other Fly customer, so static IPs are safer.
+
+`fly ips allocate-v4` is an **inbound** anycast address. It is not the outbound address Shopify sees.
+
+### Render
+
+1. Open the NativeReel web service in the Render Dashboard.
+2. Open **Connect** → **Outbound** and copy the CIDR ranges for that service’s region.
+3. Add those CIDR ranges as IP address rules. Render’s default outbound ranges are shared by other services in the same region.
+4. Optional tighter option: a Render dedicated outbound IP set (paid, Pro workspace or higher). Copy those static IPs into the policy instead of the shared ranges.
+
+If the workspace was created before 23 January 2022 and the service is in Oregon, Render outbound IPs are not a fixed set. Use dedicated IPs or a new workspace before enforcing the allowlist.
+
+### Enforce the policy
+
+1. Create a network policy, choose **Allow some external requests**, and add the Fly or Render rules above.
+2. Assign the NativeReel app to that policy. Each app can have only one policy.
+3. Click **Test policy** against recent traffic and confirm NativeReel’s own Admin API calls would be allowed.
+4. Set **Enforcement** to **Enforced** and save.
+5. Wait until the dashboard shows **All changes applied**.
+6. Confirm a request from an address outside the policy returns `403`, and that NativeReel’s own requests still succeed in Dev Dashboard Logs.
+
+Local `shopify app dev` on a development store is exempt from allowlist rejection. Production and App Store review are not.
+
+## Billing self-serve
+
+Merchants can start a trial, upgrade, downgrade, cancel, or retry after a declined charge from **Billing**. Plan changes use Shopify `appSubscriptionCreate` with a replacement subscription. Cancel uses `appSubscriptionCancel`. Uninstall cancels billing and deletes shop data so a reinstall starts clean. Billing return URLs are built from the current request host (`/app/billing/confirm?shop=…`), not a hardcoded store URL.
+
 ## Deploy (after owner approval)
 
 Do not deploy until first-launch approval.
@@ -97,6 +166,7 @@ Do not deploy until first-launch approval.
 3. Set `SHOPIFY_BILLING_TEST=false` on the live app.
 4. Deploy with `fly.toml` or `render.yaml`.
 5. Update `shopify.app.toml` `application_url` and redirect URLs, then `shopify app deploy` for the theme extension and config.
+6. Configure and enforce the Shopify IP allowlist using the Fly.io or Render steps above.
 
 Health check: `GET /health`.
 

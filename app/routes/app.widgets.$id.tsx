@@ -6,7 +6,9 @@ import type {
 import { redirect, useActionData, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { syncBillingFromShopify } from "../models/shop.server";
+import { getOrCreateShopSettings, syncBillingFromShopify } from "../models/shop.server";
+import { ReviewPrompt } from "../components/ReviewPrompt";
+import { shouldRequestReview } from "../lib/review";
 import {
   deleteWidget,
   getWidget,
@@ -28,6 +30,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     throw new Response("Reel not found", { status: 404 });
   }
   const billing = await syncBillingFromShopify(admin, session.shop);
+  const settings = await getOrCreateShopSettings(session.shop);
+  const url = new URL(request.url);
   const [videos, products, collections] = await Promise.all([
     listShopVideos(admin),
     searchProducts(admin, ""),
@@ -44,6 +48,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       billing.settings.previewMode,
       "multiProductTagging",
     ),
+    requestReview: shouldRequestReview({
+      firstPublish: url.searchParams.get("firstPublish") === "1",
+      reviewPromptedAt: settings.reviewPromptedAt,
+    }),
   };
 };
 
@@ -70,13 +78,14 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   await hydrateVideoProductCache(admin, result.widget.id);
   await syncShopMetafields(admin, session.shop, billing.shopId);
   return redirect(`/app/widgets/${result.widget.id}`);
-};
+}
 
 export default function EditWidget() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   return (
     <s-page heading={data.widget.name}>
+      <ReviewPrompt enabled={data.requestReview} />
       <ReelForm
         videos={data.videos}
         products={data.products}

@@ -10,6 +10,7 @@ import { syncBillingFromShopify } from "../models/shop.server";
 import {
   hydrateVideoProductCache,
   listShopVideos,
+  listWidgets,
   saveWidget,
   searchCollections,
   searchProducts,
@@ -43,6 +44,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const billing = await syncBillingFromShopify(admin, session.shop);
+  const existing = await listWidgets(session.shop);
   const form = await request.formData();
   const result = await saveWidget({
     shop: session.shop,
@@ -56,7 +58,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   await hydrateVideoProductCache(admin, result.widget.id);
   await syncShopMetafields(admin, session.shop, billing.shopId);
-  return redirect(`/app/widgets/${result.widget.id}`);
+  const firstPublish = existing.length === 0 ? "?firstPublish=1" : "";
+  return redirect(`/app/widgets/${result.widget.id}${firstPublish}`);
 };
 
 export default function NewWidget() {

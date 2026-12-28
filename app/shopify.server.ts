@@ -16,6 +16,9 @@ const shopify = shopifyApp({
   authPathPrefix: "/auth",
   sessionStorage: new PrismaSessionStorage(prisma),
   distribution: AppDistribution.AppStore,
+  // Required for public apps from 1 January 2027. The React Router adapter
+  // requests expiring offline tokens, stores refreshToken / refreshTokenExpires
+  // via PrismaSessionStorage, and refreshes them before Admin API calls.
   future: {
     expiringOfflineAccessTokens: true,
   },

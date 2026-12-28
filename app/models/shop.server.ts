@@ -68,6 +68,9 @@ export async function syncBillingFromShopify(admin: AdminClient, shop: string) {
   } else if (preview) {
     planTier = asPlanTier(settings.planTier);
     billingStatus = "DEV";
+  } else if (settings.billingStatus === "PENDING") {
+    billingStatus = "DECLINED";
+    planTier = "FREE";
   }
 
   const previewMode = preview && !subscription;
@@ -75,7 +78,13 @@ export async function syncBillingFromShopify(admin: AdminClient, shop: string) {
     where: { shop },
     data: {
       planTier: subscription ? planTier : previewMode ? asPlanTier(settings.planTier) : "FREE",
-      billingStatus: subscription ? billingStatus : previewMode ? "DEV" : billingStatus,
+      billingStatus: subscription
+        ? billingStatus
+        : previewMode
+          ? "DEV"
+          : settings.billingStatus === "PENDING"
+            ? "DECLINED"
+            : billingStatus,
       subscriptionId,
       trialEndsAt,
       previewMode,

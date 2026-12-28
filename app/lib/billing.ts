@@ -155,14 +155,17 @@ export function subscriptionCreateVariables(options: {
   plan: Exclude<PlanTier, "FREE">;
   returnUrl: string;
   test: boolean;
+  changingPlan?: boolean;
 }) {
   const plan = PLANS[options.plan];
   return {
     name: plan.name,
     returnUrl: options.returnUrl,
-    trialDays: plan.trialDays,
+    ...(options.changingPlan ? {} : { trialDays: plan.trialDays }),
     test: options.test,
-    replacementBehavior: "STANDARD" as const,
+    replacementBehavior: options.changingPlan
+      ? ("APPLY_IMMEDIATELY" as const)
+      : ("STANDARD" as const),
     lineItems: [
       {
         plan: {
@@ -177,6 +180,27 @@ export function subscriptionCreateVariables(options: {
       },
     ],
   };
+}
+
+export function planActionLabel(options: {
+  target: Exclude<PlanTier, "FREE">;
+  currentPlan: PlanTier;
+  hasActiveSubscription: boolean;
+}): string {
+  if (options.hasActiveSubscription && options.currentPlan === options.target) {
+    return "Current plan";
+  }
+  if (options.hasActiveSubscription && options.currentPlan === "STARTER" && options.target === "PRO") {
+    return "Upgrade to NativeReel Pro";
+  }
+  if (options.hasActiveSubscription && options.currentPlan === "PRO" && options.target === "STARTER") {
+    return "Downgrade to NativeReel Starter";
+  }
+  return `Start ${PLANS[options.target].name} trial`;
+}
+
+export function isActivePaidStatus(status: string | null | undefined): boolean {
+  return status === "ACTIVE" || status === "TRIAL" || status === "PENDING";
 }
 
 export function assertPlanSelection(plan: string): PlanTier {

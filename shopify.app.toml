@@ -52,6 +52,11 @@ prefix = "apps"
 automatically_update_urls_on_dev = true
 include_config_on_deploy = true
 
+# Storefront theme extension assets and the app proxy are served by Shopify.
+# NativeReel does not load scripts from, or send shopper requests to, third-party hosts.
+[network_access]
+allowed_sources = []
+
 # App-owned metafields in the $app:nativereel namespace.
 # Liquid in the theme extension reads shop.metafields["$app:nativereel"].*
 

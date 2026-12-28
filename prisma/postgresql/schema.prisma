@@ -41,6 +41,7 @@ model ShopSettings {
   bubblePosition        String    @default("bottom-right")
   watermarkEnabled      Boolean   @default(true)
   previewMode           Boolean   @default(true)
+  reviewPromptedAt      DateTime?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 }

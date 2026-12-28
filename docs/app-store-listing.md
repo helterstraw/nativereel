@@ -51,17 +51,35 @@ shoppable video, product video, Shopify video, UGC reel, product page video, add
 - [ ] Mandatory compliance webhooks respond: `customers/data_request`, `customers/redact`, `shop/redact`
 - [ ] `app/uninstalled` deletes shop sessions and NativeReel data
 - [ ] Billing uses Shopify Billing API with a clear return URL
+- [ ] Merchant can upgrade, downgrade, cancel, and retry a declined charge without contacting support
+- [ ] Uninstall + reinstall works; billing is cancelled and shop data is cleared
 - [ ] Test charges succeed on a development store with `SHOPIFY_BILLING_TEST=true`
 - [ ] Theme App Extension installs, renders, and is removed on uninstall
 - [ ] Privacy policy, terms, and support URLs are public
 - [ ] Screencast shows install, billing approval, video upload, reel publish, storefront Add to Cart, and uninstall
 - [ ] Listing does not claim medical, income, or guaranteed conversion results
 - [ ] Support email is monitored
+- [ ] `future.expiringOfflineAccessTokens` is enabled and Session stores refresh tokens (required 1 January 2027)
+- [ ] Dev Dashboard IP allowlist is created, tested, and **Enforced** before submission (required 15 January 2027)
+- [ ] `[network_access] allowed_sources = []` is deployed with the theme app extension
+
+## IP allowlist setup (Fly.io / Render)
+
+Complete this only after the first approved production deploy. Full steps are in `README.md`.
+
+1. In the Shopify Dev Dashboard, open the app → **Settings** → **IP allowlist** → **Create policy**.
+2. Choose **Allow some external requests**.
+3. **Fly.io:** prefer static egress IPs from `fly ips allocate-egress --app nativereel -r lhr` (paid, currently $3.60/month per IPv4). Add the allocated IPv4 and IPv6 addresses. If static egress is not used, allow Fly.io ASN **AS40509** and narrow it to the host country (`GB` for `lhr`). Do not use `fly ips allocate-v4`; that address is inbound only.
+4. **Render:** open the service → **Connect** → **Outbound** and add the listed CIDR ranges for the service region (`frankfurt` in `render.yaml`). Dedicated Render outbound IPs are optional and paid.
+5. Assign NativeReel to the policy, **Test policy**, then set **Enforcement** to **Enforced**.
+6. Wait for **All changes applied**, then confirm unknown IPs get `403` and NativeReel’s own Admin API calls succeed.
+
+Shopify public-app deadline: **15 January 2027**. Without an enforced allowlist, Shopify revokes API access, uninstalls the app, and removes it from the App Store.
 
 ## Screencast script (about 3 minutes)
 
 1. **Install (20s).** From the development store, open NativeReel. Show the dashboard checklist and preview/trial status.
-2. **Billing (20s).** Open Billing, start the Starter trial, approve the Shopify test charge, return to the app.
+2. **Billing (20s).** Open Billing, start the Starter trial, approve the Shopify test charge, return to the app. Show upgrade to Pro, downgrade to Starter, and Cancel on the same page.
 3. **Upload (30s).** Open Video library, upload an MP4, wait until status is READY, show the Shopify CDN poster.
 4. **Build a reel (40s).** Create an inline product reel, attach the video, tag a product and variant, save. Mention metafields, not a storefront API.
 5. **Theme editor (25s).** Use the deep link to add the Shoppable reel block on the product template. Save the theme.
