@@ -31,8 +31,18 @@ export function resolveAppOrigin(request: Request): string {
   return resolveRequestOrigin(request);
 }
 
-export function billingReturnUrl(request: Request, shop: string): string {
-  const url = new URL("/app/billing/confirm", `${resolveAppOrigin(request)}/`);
+export function billingReturnUrl(
+  request: Request,
+  shop: string,
+  apiKey: string = process.env.SHOPIFY_API_KEY || "",
+): string {
+  const shopName = shop.replace(/\.myshopify\.com$/i, "");
+  const url =
+    apiKey && shopName
+      ? new URL(
+          `https://admin.shopify.com/store/${shopName}/apps/${apiKey}/app/billing/confirm`,
+        )
+      : new URL("/app/billing/confirm", `${resolveAppOrigin(request)}/`);
   if (shop) {
     url.searchParams.set("shop", shop);
   }

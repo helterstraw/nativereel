@@ -21,6 +21,111 @@ export type ShopifyVideoNode = {
   sources?: ShopifyVideoSource[] | null;
 };
 
+export const LIBRARY_FILES_QUERY =
+  "media_type:'VIDEO,EXTERNAL_VIDEO,MODEL_3D'";
+
+export type LibraryMediaNode = {
+  __typename?: string | null;
+  id?: string | null;
+  alt?: string | null;
+  filename?: string | null;
+  duration?: number | null;
+  fileStatus?: string | null;
+  host?: string | null;
+  originUrl?: string | null;
+  embedUrl?: string | null;
+  preview?: { image?: { url?: string | null } | null } | null;
+  originalSource?: ShopifyVideoSource | null;
+  sources?: ShopifyVideoSource[] | null;
+};
+
+export type ExcludedLibraryMedia = {
+  id: string;
+  kind: "external_video" | "model_3d";
+  title: string;
+  reason: string;
+  previewUrl: string | null;
+};
+
+export function libraryMediaKind(
+  node: LibraryMediaNode | null | undefined,
+): "hosted_video" | "external_video" | "model_3d" | "other" {
+  const typename = node?.__typename || "";
+  const id = node?.id || "";
+  if (typename === "Video" || id.includes("/Video/")) {
+    return "hosted_video";
+  }
+  if (typename === "ExternalVideo" || id.includes("/ExternalVideo/")) {
+    return "external_video";
+  }
+  if (typename === "Model3d" || id.includes("/Model3d/")) {
+    return "model_3d";
+  }
+  return "other";
+}
+
+export function isShopifyHostedVideo(
+  node: LibraryMediaNode | null | undefined,
+): node is ShopifyVideoNode {
+  return Boolean(node?.id) && libraryMediaKind(node) === "hosted_video";
+}
+
+export function excludedLibraryMedia(
+  node: LibraryMediaNode | null | undefined,
+): ExcludedLibraryMedia | null {
+  if (!node?.id) {
+    return null;
+  }
+  const kind = libraryMediaKind(node);
+  if (kind === "external_video") {
+    const host = (node.host || "external").toLowerCase();
+    return {
+      id: node.id,
+      kind,
+      title: node.alt || node.originUrl || node.id,
+      reason: `This is a ${host} video hosted outside Shopify. NativeReel reels play Shopify-hosted MP4 or HLS files only, so YouTube and Vimeo embeds are not added to the library.`,
+      previewUrl: node.preview?.image?.url || null,
+    };
+  }
+  if (kind === "model_3d") {
+    return {
+      id: node.id,
+      kind,
+      title: node.filename || node.alt || node.id,
+      reason:
+        "This is a 3D model, not a video. NativeReel reels use Shopify-hosted videos only.",
+      previewUrl: node.preview?.image?.url || null,
+    };
+  }
+  return null;
+}
+
+export function mergeLibraryMedia(nodes: Array<LibraryMediaNode | null | undefined>): {
+  videos: ShopifyVideoNode[];
+  excluded: ExcludedLibraryMedia[];
+} {
+  const videos: ShopifyVideoNode[] = [];
+  const excluded: ExcludedLibraryMedia[] = [];
+  const seen = new Set<string>();
+
+  for (const node of nodes) {
+    if (!node?.id || seen.has(node.id)) {
+      continue;
+    }
+    seen.add(node.id);
+    if (isShopifyHostedVideo(node)) {
+      videos.push(node);
+      continue;
+    }
+    const skipped = excludedLibraryMedia(node);
+    if (skipped) {
+      excluded.push(skipped);
+    }
+  }
+
+  return { videos, excluded };
+}
+
 export function pickPlaybackUrls(video: ShopifyVideoNode): {
   hlsUrl: string | null;
   mp4Url: string | null;

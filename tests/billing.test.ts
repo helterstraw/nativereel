@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PLANS,
@@ -9,6 +11,8 @@ import {
   mapShopifySubscriptionStatus,
   resolvePlanFromSubscriptionName,
   planActionLabel,
+  planChecklistLabel,
+  planChecklistStatus,
   subscriptionCreateVariables,
   watermarkForPlan,
 } from "../app/lib/billing";
@@ -106,6 +110,86 @@ describe("subscription gating", () => {
     expect("trialDays" in vars).toBe(false);
     expect(vars.replacementBehavior).toBe("APPLY_IMMEDIATELY");
   });
+
+  it("creates test trials for both Starter and Pro", () => {
+    for (const plan of ["STARTER", "PRO"] as const) {
+      const vars = subscriptionCreateVariables({
+        plan,
+        returnUrl:
+          "https://admin.shopify.com/store/demo/apps/key/app/billing/confirm?shop=demo.myshopify.com",
+        test: shouldCreateTestCharge(true, { SHOPIFY_BILLING_TEST: "false" }),
+      });
+      expect(vars.name).toBe(PLANS[plan].name);
+      expect(vars.trialDays).toBe(14);
+      expect(vars.test).toBe(true);
+    }
+    expect(
+      shouldCreateTestCharge(false, { SHOPIFY_BILLING_TEST: "true" }),
+    ).toBe(true);
+  });
+});
+
+describe("setup checklist plan step", () => {
+  it("marks the plan step done only for an active or trialing subscription", () => {
+    expect(
+      planChecklistStatus({
+        billingStatus: "TRIAL",
+        previewMode: false,
+        hasSubscription: true,
+      }),
+    ).toBe("done");
+    expect(
+      planChecklistStatus({
+        billingStatus: "ACTIVE",
+        previewMode: false,
+        hasSubscription: true,
+      }),
+    ).toBe("done");
+    expect(
+      planChecklistLabel(
+        planChecklistStatus({
+          billingStatus: "ACTIVE",
+          previewMode: false,
+          hasSubscription: true,
+        }),
+      ),
+    ).toBe("Done");
+  });
+
+  it("shows free preview instead of done when a development store has no subscription", () => {
+    const status = planChecklistStatus({
+      billingStatus: "DEV",
+      previewMode: true,
+      hasSubscription: false,
+    });
+    expect(status).toBe("free_preview");
+    expect(planChecklistLabel(status)).toBe("Free preview");
+    expect(status).not.toBe("done");
+  });
+
+  it("does not treat a pending charge as an active plan", () => {
+    expect(
+      planChecklistStatus({
+        billingStatus: "PENDING",
+        previewMode: false,
+        hasSubscription: true,
+      }),
+    ).toBe("todo");
+  });
+});
+
+describe("embedded billing redirect", () => {
+  it("returns Shopify's confirmation URL through the admin redirect helper", () => {
+    const source = readFileSync(
+      path.resolve(__dirname, "../app/routes/app.billing.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("authenticate.admin(request)");
+    expect(source).toContain('target: "_top"');
+    expect(source).toContain("confirmationUrl");
+    expect(source).not.toContain('from "react-router";\nimport { Form, redirect');
+    expect(source).toContain("useActionData");
+  });
 });
 
 describe("billing return URLs", () => {
@@ -117,8 +201,13 @@ describe("billing return URLs", () => {
       },
     });
     expect(resolveRequestOrigin(request)).toBe("https://nativereel.example");
-    expect(billingReturnUrl(request, "demo.myshopify.com")).toBe(
+    expect(billingReturnUrl(request, "demo.myshopify.com", "")).toBe(
       "https://nativereel.example/app/billing/confirm?shop=demo.myshopify.com",
+    );
+    expect(
+      billingReturnUrl(request, "demo.myshopify.com", "test-api-key"),
+    ).toBe(
+      "https://admin.shopify.com/store/demo/apps/test-api-key/app/billing/confirm?shop=demo.myshopify.com",
     );
   });
 });

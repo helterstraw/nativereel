@@ -3,7 +3,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { Form, redirect, useLoaderData } from "react-router";
+import { Form, useActionData, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { syncBillingFromShopify } from "../models/shop.server";
@@ -40,7 +40,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, session, redirect } = await authenticate.admin(request);
   const billing = await syncBillingFromShopify(admin, session.shop);
   const form = await request.formData();
   const intent = String(form.get("intent") || "");
@@ -136,7 +136,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
 
   if (data.appSubscriptionCreate.confirmationUrl) {
-    return redirect(data.appSubscriptionCreate.confirmationUrl);
+    // Embedded apps must leave the iframe. authenticate.admin's redirect with
+    // target _top asks App Bridge to open Shopify's charge approval screen.
+    return redirect(data.appSubscriptionCreate.confirmationUrl, {
+      target: "_top",
+    });
   }
 
   return {
@@ -147,11 +151,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export default function BillingPage() {
   const data = useLoaderData<typeof loader>();
+  const actionData = useActionData<typeof action>();
   const currentPlan = asPlanTier(data.settings.planTier);
   const hasActiveSubscription = Boolean(data.subscription) && isActivePaidStatus(data.settings.billingStatus);
+  const actionError =
+    actionData && "error" in actionData ? actionData.error : null;
 
   return (
     <s-page heading="Billing">
+      {actionError ? <s-banner tone="critical">{actionError}</s-banner> : null}
       {data.declined ? (
         <s-banner tone="warning">
           The Shopify charge was declined or not completed. Choose a plan again

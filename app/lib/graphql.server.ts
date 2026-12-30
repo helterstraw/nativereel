@@ -48,13 +48,14 @@ export const SHOP_CONTEXT_QUERY = `#graphql
 `;
 
 export const FILES_QUERY = `#graphql
-  query NativeReelVideos($cursor: String) {
-    files(first: 50, after: $cursor, query: "media_type:VIDEO") {
+  query NativeReelVideos($cursor: String, $query: String) {
+    files(first: 50, after: $cursor, query: $query) {
       pageInfo {
         hasNextPage
         endCursor
       }
       nodes {
+        __typename
         ... on Video {
           id
           alt
@@ -79,6 +80,98 @@ export const FILES_QUERY = `#graphql
             format
             height
             width
+          }
+        }
+        ... on ExternalVideo {
+          id
+          alt
+          fileStatus
+          host
+          originUrl
+          embedUrl
+          preview {
+            image {
+              url
+            }
+          }
+        }
+        ... on Model3d {
+          id
+          alt
+          filename
+          fileStatus
+          preview {
+            image {
+              url
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export const PRODUCT_MEDIA_QUERY = `#graphql
+  query NativeReelProductMedia($cursor: String) {
+    products(first: 50, after: $cursor) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        media(first: 20) {
+          nodes {
+            __typename
+            ... on Video {
+              id
+              alt
+              filename
+              duration
+              fileStatus
+              preview {
+                image {
+                  url
+                }
+              }
+              originalSource {
+                url
+                mimeType
+                format
+                height
+                width
+              }
+              sources {
+                url
+                mimeType
+                format
+                height
+                width
+              }
+            }
+            ... on ExternalVideo {
+              id
+              alt
+              fileStatus
+              host
+              originUrl
+              embedUrl
+              preview {
+                image {
+                  url
+                }
+              }
+            }
+            ... on Model3d {
+              id
+              alt
+              filename
+              fileStatus
+              preview {
+                image {
+                  url
+                }
+              }
+            }
           }
         }
       }

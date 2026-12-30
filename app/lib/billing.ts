@@ -211,6 +211,34 @@ export function isActivePaidStatus(status: string | null | undefined): boolean {
   return status === "ACTIVE" || status === "TRIAL" || status === "PENDING";
 }
 
+export type PlanChecklistStatus = "done" | "free_preview" | "todo";
+
+export function planChecklistStatus(options: {
+  billingStatus: string | null | undefined;
+  previewMode: boolean;
+  hasSubscription: boolean;
+}): PlanChecklistStatus {
+  const trialingOrActive =
+    options.billingStatus === "ACTIVE" || options.billingStatus === "TRIAL";
+  if (options.hasSubscription && trialingOrActive) {
+    return "done";
+  }
+  if (options.previewMode || options.billingStatus === "DEV") {
+    return "free_preview";
+  }
+  return "todo";
+}
+
+export function planChecklistLabel(status: PlanChecklistStatus): string {
+  if (status === "done") {
+    return "Done";
+  }
+  if (status === "free_preview") {
+    return "Free preview";
+  }
+  return "To do";
+}
+
 export function assertPlanSelection(plan: string): PlanTier {
   if (plan === "STARTER" || plan === "PRO" || plan === "FREE") {
     return plan;

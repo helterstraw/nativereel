@@ -6,7 +6,7 @@ import { syncBillingFromShopify } from "../models/shop.server";
 import { listShopVideos, listWidgets } from "../models/widgets.server";
 import { aggregateShopStats } from "../models/stats.server";
 import { themeEditorDeepLink } from "../lib/theme-links";
-import { PLANS } from "../lib/billing";
+import { PLANS, planChecklistLabel, planChecklistStatus } from "../lib/billing";
 import type { PlanTier } from "../lib/types";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -24,6 +24,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop: session.shop,
     settings: billing.settings,
+    hasSubscription: Boolean(billing.subscription),
     planName: plan.name,
     widgetCount: widgets.length,
     videoCount: videos.length,
@@ -45,10 +46,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export default function Dashboard() {
   const data = useLoaderData<typeof loader>();
+  const planChecklist = planChecklistStatus({
+    billingStatus: data.settings.billingStatus,
+    previewMode: data.settings.previewMode,
+    hasSubscription: data.hasSubscription,
+  });
   const planReady =
-    data.settings.billingStatus === "ACTIVE" ||
-    data.settings.billingStatus === "TRIAL" ||
-    data.settings.billingStatus === "DEV";
+    planChecklist === "done" || planChecklist === "free_preview";
   const hasVideo = data.videoCount > 0;
   const hasReel = data.widgetCount > 0;
 
@@ -75,7 +79,7 @@ export default function Dashboard() {
       <s-section heading="Setup checklist">
         <s-stack gap="base">
           <s-paragraph>
-            {planReady ? "Done" : "To do"}: Choose a plan or start the 14-day
+            {planChecklistLabel(planChecklist)}: Choose a plan or start the 14-day
             trial. <s-link href="/app/billing">Open billing</s-link>
           </s-paragraph>
           <s-paragraph>

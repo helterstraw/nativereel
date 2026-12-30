@@ -11,18 +11,19 @@ import {
   createShopifyVideoFile,
   createStagedUpload,
   getShopifyVideo,
-  listShopVideos,
+  listLibraryMedia,
 } from "../models/widgets.server";
 import { pickPlaybackUrls, validateUploadFile } from "../lib/video";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
-  const videos = await listShopVideos(admin);
+  const library = await listLibraryMedia(admin);
   return {
-    videos: videos.map((video) => ({
+    videos: library.videos.map((video) => ({
       ...video,
       playback: pickPlaybackUrls(video),
     })),
+    excluded: library.excluded,
   };
 };
 
@@ -68,7 +69,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function LibraryPage() {
-  const { videos } = useLoaderData<typeof loader>();
+  const { videos, excluded } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const [status, setStatus] = useState<string>("");
@@ -164,8 +165,9 @@ export default function LibraryPage() {
       <s-section heading="Shopify videos">
         {videos.length === 0 ? (
           <s-paragraph>
-            No Shopify videos yet. Upload one above, or add videos in Shopify
-            Admin → Content → Files.
+            No Shopify-hosted videos yet. Upload an MP4 or MOV above, or add a
+            hosted video in Shopify Admin → Content → Files. YouTube, Vimeo, and
+            3D model files cannot play in a NativeReel reel.
           </s-paragraph>
         ) : (
           <s-stack gap="base">
@@ -210,6 +212,29 @@ export default function LibraryPage() {
         )}
         {navigation.state !== "idle" ? <s-paragraph>Updating…</s-paragraph> : null}
       </s-section>
+
+      {excluded.length > 0 ? (
+        <s-section heading="Files NativeReel cannot play">
+          <s-paragraph>
+            These Files entries are not Shopify-hosted videos, so they stay out
+            of the reel picker.
+          </s-paragraph>
+          <s-stack gap="base">
+            {excluded.map((file) => (
+              <s-box
+                key={file.id}
+                padding="base"
+                borderWidth="base"
+                borderRadius="base"
+              >
+                <s-heading>{file.title}</s-heading>
+                <s-paragraph>{file.reason}</s-paragraph>
+                <s-text>{file.id}</s-text>
+              </s-box>
+            ))}
+          </s-stack>
+        </s-section>
+      ) : null}
     </s-page>
   );
 }

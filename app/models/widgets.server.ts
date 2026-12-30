@@ -21,11 +21,19 @@ import {
   FILE_STATUS_QUERY,
   FILES_QUERY,
   METAFIELDS_SET_MUTATION,
+  PRODUCT_MEDIA_QUERY,
   PRODUCTS_QUERY,
   STAGED_UPLOADS_MUTATION,
   adminGraphql,
 } from "../lib/graphql.server";
-import { pickPlaybackUrls, type ShopifyVideoNode } from "../lib/video";
+import {
+  LIBRARY_FILES_QUERY,
+  mergeLibraryMedia,
+  pickPlaybackUrls,
+  type ExcludedLibraryMedia,
+  type LibraryMediaNode,
+  type ShopifyVideoNode,
+} from "../lib/video";
 import type { BillingStatus, PlanTier, TaggedProduct } from "../lib/types";
 import { getOrCreateShopSettings } from "./shop.server";
 
@@ -66,24 +74,66 @@ export async function getWidget(shop: string, id: string) {
   });
 }
 
-export async function listShopVideos(admin: AdminClient) {
-  const videos: ShopifyVideoNode[] = [];
+async function listFileMedia(admin: AdminClient) {
+  const nodes: LibraryMediaNode[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < 4; page += 1) {
-    const variables: Record<string, unknown> = { cursor };
     const data: {
       files: {
         pageInfo: { hasNextPage: boolean; endCursor: string | null };
-        nodes: ShopifyVideoNode[];
+        nodes: LibraryMediaNode[];
       };
-    } = await adminGraphql(admin, FILES_QUERY, variables);
-    videos.push(...data.files.nodes.filter((node) => Boolean(node?.id)));
+    } = await adminGraphql(admin, FILES_QUERY, {
+      cursor,
+      query: LIBRARY_FILES_QUERY,
+    });
+    nodes.push(...data.files.nodes);
     if (!data.files.pageInfo.hasNextPage) {
       break;
     }
     cursor = data.files.pageInfo.endCursor;
   }
-  return videos;
+  return nodes;
+}
+
+async function listProductMedia(admin: AdminClient) {
+  const nodes: LibraryMediaNode[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 4; page += 1) {
+    const data: {
+      products: {
+        pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        nodes: Array<{ media?: { nodes?: LibraryMediaNode[] | null } | null }>;
+      };
+    } = await adminGraphql(admin, PRODUCT_MEDIA_QUERY, { cursor });
+    for (const product of data.products.nodes) {
+      nodes.push(...(product.media?.nodes || []));
+    }
+    if (!data.products.pageInfo.hasNextPage) {
+      break;
+    }
+    cursor = data.products.pageInfo.endCursor;
+  }
+  return nodes;
+}
+
+export async function listLibraryMedia(admin: AdminClient): Promise<{
+  videos: ShopifyVideoNode[];
+  excluded: ExcludedLibraryMedia[];
+}> {
+  const fileNodes = await listFileMedia(admin);
+  let productNodes: LibraryMediaNode[] = [];
+  try {
+    productNodes = await listProductMedia(admin);
+  } catch {
+    productNodes = [];
+  }
+  return mergeLibraryMedia([...fileNodes, ...productNodes]);
+}
+
+export async function listShopVideos(admin: AdminClient) {
+  const library = await listLibraryMedia(admin);
+  return library.videos;
 }
 
 export async function createStagedUpload(
