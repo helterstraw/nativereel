@@ -13,6 +13,8 @@ import {
   planActionLabel,
   planChecklistLabel,
   planChecklistStatus,
+  friendlyBillingError,
+  BILLING_UNAVAILABLE_MESSAGE,
   subscriptionCreateVariables,
   watermarkForPlan,
 } from "../app/lib/billing";
@@ -175,6 +177,18 @@ describe("setup checklist plan step", () => {
         hasSubscription: true,
       }),
     ).toBe("todo");
+  });
+});
+
+describe("billing unavailable message", () => {
+  it("explains the public distribution Billing API error and keeps preview usable", () => {
+    expect(
+      friendlyBillingError(
+        "Apps without a public distribution cannot use the Billing API",
+      ),
+    ).toBe(BILLING_UNAVAILABLE_MESSAGE);
+    expect(BILLING_UNAVAILABLE_MESSAGE).toMatch(/free preview/);
+    expect(friendlyBillingError("Card declined")).toBe("Card declined");
   });
 });
 

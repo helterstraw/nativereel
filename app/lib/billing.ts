@@ -253,6 +253,20 @@ export function asPlanTier(plan: string | null | undefined): PlanTier {
   return "FREE";
 }
 
+export const BILLING_UNAVAILABLE_MESSAGE =
+  "Shopify billing is unavailable until this app uses public distribution. NativeReel stays in free preview, so you can keep uploading videos and publishing reels.";
+
+export function friendlyBillingError(message: string | null | undefined): string {
+  const text = (message || "").trim();
+  if (
+    /public distribution/i.test(text) ||
+    /cannot use the Billing API/i.test(text)
+  ) {
+    return BILLING_UNAVAILABLE_MESSAGE;
+  }
+  return text || "Shopify could not start the subscription. NativeReel stays in free preview.";
+}
+
 export function gatedFeatureMessage(feature: Feature): string {
   if (feature === "multiProductTagging" || feature === "clickAnalytics") {
     return "Upgrade to NativeReel Pro to use this feature.";

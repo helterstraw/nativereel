@@ -7,12 +7,7 @@ import type {
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import {
-  createShopifyVideoFile,
-  createStagedUpload,
-  getShopifyVideo,
-  listLibraryMedia,
-} from "../models/widgets.server";
+import { getShopifyVideo, listLibraryMedia } from "../models/widgets.server";
 import { pickPlaybackUrls, validateUploadFile } from "../lib/video";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -38,31 +33,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { refreshed: video, error: null };
   }
 
-  if (intent === "stage") {
-    const filename = String(form.get("filename") || "");
-    const mimeType = String(form.get("mimeType") || "video/mp4");
-    const fileSize = Number(form.get("fileSize") || 0);
-    const validation = validateUploadFile({
-      name: filename,
-      type: mimeType,
-      size: fileSize,
-    });
-    if (validation) {
-      return Response.json({ error: validation });
-    }
-    const target = await createStagedUpload(admin, {
-      filename,
-      mimeType,
-      fileSize,
-    });
-    return Response.json({ target, error: null });
-  }
-
-  if (intent === "create") {
-    const resourceUrl = String(form.get("resourceUrl") || "");
-    const alt = String(form.get("alt") || "NativeReel video");
-    const file = await createShopifyVideoFile(admin, resourceUrl, alt);
-    return Response.json({ created: file, error: null });
+  if (intent === "stage" || intent === "create") {
+    return Response.json(
+      {
+        error:
+          "Use the video library upload form. This page action does not accept file uploads.",
+      },
+      { status: 400 },
+    );
   }
 
   return Response.json({ error: "Unknown action" });
@@ -73,69 +51,128 @@ export default function LibraryPage() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const [status, setStatus] = useState<string>("");
+  const [uploadError, setUploadError] = useState<string>("");
+
+  async function readJson<T>(response: Response): Promise<T> {
+    const text = await response.text();
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new Error(
+        response.ok
+          ? "NativeReel received an unexpected response while uploading."
+          : `Upload request failed (${response.status}).`,
+      );
+    }
+  }
+
+  async function postUpload<T>(body: FormData): Promise<T> {
+    const response = await fetch("/app/library-upload", {
+      method: "POST",
+      body,
+    });
+    const json = await readJson<T & { error?: string | null }>(response);
+    if (!response.ok || json.error) {
+      throw new Error(json.error || `Upload request failed (${response.status}).`);
+    }
+    return json;
+  }
 
   async function uploadFile(file: File) {
+    setUploadError("");
     const validation = validateUploadFile(file);
     if (validation) {
-      setStatus(validation);
-      return;
-    }
-    setStatus("Preparing Shopify upload…");
-    const stageBody = new FormData();
-    stageBody.set("intent", "stage");
-    stageBody.set("filename", file.name);
-    stageBody.set("mimeType", file.type || "video/mp4");
-    stageBody.set("fileSize", String(file.size));
-    const stageResponse = await fetch("/app/library", {
-      method: "POST",
-      body: stageBody,
-    });
-    const stageJson = (await stageResponse.json()) as {
-      error?: string | null;
-      target?: {
-        url: string;
-        resourceUrl: string;
-        parameters: Array<{ name: string; value: string }>;
-      };
-    };
-    if (stageJson.error || !stageJson.target) {
-      setStatus(stageJson.error || "Could not start the Shopify upload.");
+      setUploadError(validation);
+      setStatus("");
       return;
     }
 
-    setStatus("Uploading to Shopify Files…");
-    const uploadBody = new FormData();
-    for (const parameter of stageJson.target.parameters) {
-      uploadBody.append(parameter.name, parameter.value);
-    }
-    uploadBody.append("file", file);
-    const uploadResponse = await fetch(stageJson.target.url, {
-      method: "POST",
-      body: uploadBody,
-    });
-    if (!uploadResponse.ok) {
-      setStatus("Shopify rejected the file upload.");
-      return;
-    }
+    try {
+      setStatus("Preparing Shopify upload…");
+      const stageBody = new FormData();
+      stageBody.set("intent", "stage");
+      stageBody.set("filename", file.name);
+      stageBody.set("mimeType", file.type || "video/mp4");
+      stageBody.set("fileSize", String(file.size));
+      const stageJson = await postUpload<{
+        target?: {
+          url: string;
+          resourceUrl: string;
+          parameters: Array<{ name: string; value: string }>;
+        };
+      }>(stageBody);
+      if (!stageJson.target) {
+        throw new Error("Could not start the Shopify upload.");
+      }
 
-    const createBody = new FormData();
-    createBody.set("intent", "create");
-    createBody.set("resourceUrl", stageJson.target.resourceUrl);
-    createBody.set("alt", file.name);
-    const createResponse = await fetch("/app/library", {
-      method: "POST",
-      body: createBody,
-    });
-    const createJson = (await createResponse.json()) as {
-      error?: string | null;
-      created?: { id: string };
-    };
-    if (createJson.error) {
-      setStatus(createJson.error);
-      return;
+      setStatus("Uploading to Shopify Files…");
+      const uploadBody = new FormData();
+      for (const parameter of stageJson.target.parameters) {
+        uploadBody.append(parameter.name, parameter.value);
+      }
+      uploadBody.append("file", file);
+      let uploaded = false;
+      try {
+        const uploadResponse = await fetch(stageJson.target.url, {
+          method: "POST",
+          body: uploadBody,
+        });
+        uploaded = uploadResponse.ok;
+        if (!uploadResponse.ok) {
+          throw new Error(`Shopify rejected the file upload (${uploadResponse.status}).`);
+        }
+      } catch {
+        setStatus("Retrying the upload through NativeReel…");
+        const proxyBody = new FormData();
+        proxyBody.set("intent", "proxy");
+        proxyBody.set("url", stageJson.target.url);
+        proxyBody.set("filename", file.name);
+        proxyBody.set("parameters", JSON.stringify(stageJson.target.parameters));
+        proxyBody.set("file", file);
+        await postUpload(proxyBody);
+        uploaded = true;
+      }
+      if (!uploaded) {
+        throw new Error("Shopify rejected the file upload.");
+      }
+
+      setStatus("Saving the video in Shopify Files…");
+      const createBody = new FormData();
+      createBody.set("intent", "create");
+      createBody.set("resourceUrl", stageJson.target.resourceUrl);
+      createBody.set("alt", file.name);
+      const createJson = await postUpload<{ created?: { id: string } }>(createBody);
+      if (!createJson.created?.id) {
+        throw new Error("Shopify did not create the video file.");
+      }
+
+      setStatus("Shopify is transcoding the video to HLS/MP4…");
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const statusBody = new FormData();
+        statusBody.set("intent", "status");
+        statusBody.set("id", createJson.created.id);
+        const statusJson = await postUpload<{
+          video?: { fileStatus?: string | null } | null;
+        }>(statusBody);
+        const fileStatus = statusJson.video?.fileStatus;
+        if (fileStatus === "READY") {
+          setStatus("Upload complete.");
+          window.location.reload();
+          return;
+        }
+        if (fileStatus === "FAILED") {
+          throw new Error("Shopify could not process this video.");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+      setStatus("Upload saved. Shopify is still processing the video.");
+      window.location.reload();
+    } catch (error) {
+      setStatus("");
+      setUploadError(
+        error instanceof Error ? error.message : "The video upload failed.",
+      );
     }
-    setStatus("Upload complete. Shopify is transcoding the video to HLS/MP4.");
-    window.location.reload();
   }
 
   return (
@@ -157,6 +194,7 @@ export default function LibraryPage() {
           }}
         />
         {status ? <s-paragraph>{status}</s-paragraph> : null}
+        {uploadError ? <s-banner tone="critical">{uploadError}</s-banner> : null}
         {actionData && "error" in actionData && actionData.error ? (
           <s-banner tone="critical">{actionData.error}</s-banner>
         ) : null}

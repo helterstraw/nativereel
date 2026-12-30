@@ -17,6 +17,7 @@ import {
   asPlanTier,
   assertPlanSelection,
   shouldCreateTestCharge,
+  friendlyBillingError,
   isActivePaidStatus,
   planActionLabel,
   subscriptionCreateVariables,
@@ -112,16 +113,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     changingPlan,
   });
 
-  const data = await adminGraphql<{
+  let data: {
     appSubscriptionCreate: {
       confirmationUrl: string | null;
       userErrors: Array<{ message: string }>;
     };
-  }>(admin, APP_SUBSCRIPTION_CREATE, variables);
+  };
+  try {
+    data = await adminGraphql(admin, APP_SUBSCRIPTION_CREATE, variables);
+  } catch (error) {
+    return {
+      error: friendlyBillingError(
+        error instanceof Error ? error.message : "Billing request failed.",
+      ),
+      confirmationUrl: null,
+    };
+  }
 
   if (data.appSubscriptionCreate.userErrors.length) {
     return {
-      error: data.appSubscriptionCreate.userErrors[0].message,
+      error: friendlyBillingError(data.appSubscriptionCreate.userErrors[0].message),
       confirmationUrl: null,
     };
   }
@@ -159,7 +170,11 @@ export default function BillingPage() {
 
   return (
     <s-page heading="Billing">
-      {actionError ? <s-banner tone="critical">{actionError}</s-banner> : null}
+      {actionError ? (
+        <s-banner tone={actionError.includes("free preview") ? "warning" : "critical"}>
+          {actionError}
+        </s-banner>
+      ) : null}
       {data.declined ? (
         <s-banner tone="warning">
           The Shopify charge was declined or not completed. Choose a plan again

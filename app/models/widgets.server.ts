@@ -28,8 +28,10 @@ import {
 } from "../lib/graphql.server";
 import {
   LIBRARY_FILES_QUERY,
+  isAllowedStagedUploadUrl,
   mergeLibraryMedia,
   pickPlaybackUrls,
+  stagedUploadInput,
   type ExcludedLibraryMedia,
   type LibraryMediaNode,
   type ShopifyVideoNode,
@@ -150,21 +152,44 @@ export async function createStagedUpload(
       userErrors: Array<{ message: string }>;
     };
   }>(admin, STAGED_UPLOADS_MUTATION, {
-    input: [
-      {
-        filename: file.filename,
-        mimeType: file.mimeType || "video/mp4",
-        resource: "VIDEO",
-        httpMethod: "POST",
-        fileSize: String(file.fileSize),
-      },
-    ],
+    input: [stagedUploadInput(file)],
   });
   const error = data.stagedUploadsCreate.userErrors[0];
   if (error) {
     throw new Error(error.message);
   }
-  return data.stagedUploadsCreate.stagedTargets[0];
+  const target = data.stagedUploadsCreate.stagedTargets[0];
+  if (!target?.url || !target.resourceUrl) {
+    throw new Error("Shopify did not return a video upload target.");
+  }
+  return target;
+}
+
+export async function uploadFileToStagedTarget(
+  target: {
+    url: string;
+    parameters: Array<{ name: string; value: string }>;
+  },
+  file: Blob,
+  filename: string,
+) {
+  if (!isAllowedStagedUploadUrl(target.url)) {
+    throw new Error("Shopify returned an upload URL that NativeReel will not use.");
+  }
+  const body = new FormData();
+  for (const parameter of target.parameters) {
+    body.append(parameter.name, parameter.value);
+  }
+  body.append("file", file, filename);
+  const response = await fetch(target.url, { method: "POST", body });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 180);
+    throw new Error(
+      detail
+        ? `Shopify rejected the file upload (${response.status}): ${detail}`
+        : `Shopify rejected the file upload (${response.status}).`,
+    );
+  }
 }
 
 export async function createShopifyVideoFile(
@@ -190,7 +215,11 @@ export async function createShopifyVideoFile(
   if (error) {
     throw new Error(error.message);
   }
-  return data.fileCreate.files[0];
+  const file = data.fileCreate.files[0];
+  if (!file?.id) {
+    throw new Error("Shopify did not create the video file.");
+  }
+  return file;
 }
 
 export async function getShopifyVideo(admin: AdminClient, id: string) {

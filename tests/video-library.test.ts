@@ -1,12 +1,20 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { FILES_QUERY, PRODUCT_MEDIA_QUERY } from "../app/lib/graphql.server";
 import {
   LIBRARY_FILES_QUERY,
   excludedLibraryMedia,
+  isAllowedStagedUploadUrl,
   libraryMediaKind,
   mergeLibraryMedia,
+  stagedUploadInput,
 } from "../app/lib/video";
-import { listLibraryMedia, listShopVideos } from "../app/models/widgets.server";
+import {
+  createStagedUpload,
+  listLibraryMedia,
+  listShopVideos,
+} from "../app/models/widgets.server";
 
 const hostedVideo = {
   __typename: "Video",
@@ -119,5 +127,98 @@ describe("listShopVideos", () => {
       sampleModel.id,
     ]);
     await expect(listShopVideos(admin)).resolves.toEqual([hostedVideo]);
+  });
+});
+
+describe("video library upload", () => {
+  it("requests a VIDEO staged upload with POST and a string file size", () => {
+    expect(
+      stagedUploadInput({
+        filename: "sample.mp4",
+        mimeType: "video/mp4",
+        fileSize: 3200000,
+      }),
+    ).toEqual({
+      filename: "sample.mp4",
+      mimeType: "video/mp4",
+      resource: "VIDEO",
+      httpMethod: "POST",
+      fileSize: "3200000",
+    });
+  });
+
+  it("allows Shopify staged upload hosts and rejects other URLs", () => {
+    expect(
+      isAllowedStagedUploadUrl(
+        "https://shopify-video-production-core-originals.storage.googleapis.com",
+      ),
+    ).toBe(true);
+    expect(isAllowedStagedUploadUrl("https://evil.example/upload")).toBe(false);
+    expect(isAllowedStagedUploadUrl("http://storage.googleapis.com/upload")).toBe(
+      false,
+    );
+  });
+
+  it("returns the staged target from stagedUploadsCreate", async () => {
+    const admin = {
+      graphql: async (_query: string, options?: { variables?: Record<string, unknown> }) => {
+        expect(options?.variables).toEqual({
+          input: [
+            {
+              filename: "sample.mp4",
+              mimeType: "video/mp4",
+              resource: "VIDEO",
+              httpMethod: "POST",
+              fileSize: "3200000",
+            },
+          ],
+        });
+        return Response.json({
+          data: {
+            stagedUploadsCreate: {
+              stagedTargets: [
+                {
+                  url: "https://shopify-video-production-core-originals.storage.googleapis.com",
+                  resourceUrl:
+                    "https://shopify-video-production-core-originals.storage.googleapis.com?external_video_id=1",
+                  parameters: [{ name: "key", value: "tmp/sample.mp4" }],
+                },
+              ],
+              userErrors: [],
+            },
+          },
+        });
+      },
+    };
+
+    await expect(
+      createStagedUpload(admin, {
+        filename: "sample.mp4",
+        mimeType: "video/mp4",
+        fileSize: 3200000,
+      }),
+    ).resolves.toMatchObject({
+      resourceUrl:
+        "https://shopify-video-production-core-originals.storage.googleapis.com?external_video_id=1",
+    });
+  });
+
+  it("posts uploads to the JSON upload route and shows failures", () => {
+    const library = readFileSync(
+      path.resolve(__dirname, "../app/routes/app.library.tsx"),
+      "utf8",
+    );
+    const uploadRoute = readFileSync(
+      path.resolve(__dirname, "../app/routes/app.library-upload.tsx"),
+      "utf8",
+    );
+    expect(library).toContain('fetch("/app/library-upload"');
+    expect(library).not.toContain('fetch("/app/library"');
+    expect(library).toContain("setUploadError");
+    expect(library).toContain('tone="critical"');
+    expect(uploadRoute).toContain('intent === "stage"');
+    expect(uploadRoute).toContain('intent === "proxy"');
+    expect(uploadRoute).toContain('intent === "create"');
+    expect(uploadRoute).toContain("Response.json");
   });
 });

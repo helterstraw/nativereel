@@ -150,6 +150,38 @@ export function pickPlaybackUrls(video: ShopifyVideoNode): {
   };
 }
 
+export function stagedUploadInput(file: {
+  filename: string;
+  mimeType: string;
+  fileSize: number;
+}) {
+  return {
+    filename: file.filename,
+    mimeType: file.mimeType || "video/mp4",
+    resource: "VIDEO" as const,
+    httpMethod: "POST" as const,
+    fileSize: String(file.fileSize),
+  };
+}
+
+export function isAllowedStagedUploadUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") {
+      return false;
+    }
+    return (
+      parsed.hostname === "storage.googleapis.com" ||
+      parsed.hostname.endsWith(".storage.googleapis.com") ||
+      parsed.hostname === "shopify.com" ||
+      parsed.hostname.endsWith(".shopify.com") ||
+      parsed.hostname.endsWith(".shopifycdn.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function validateUploadFile(file: { name: string; type: string; size: number }): string | null {
   const lower = file.name.toLowerCase();
   const typeOk =
