@@ -9,7 +9,7 @@
     "deploy": "shopify app deploy",
     "config:use": "shopify app config use",
     "env": "shopify app env",
-    "start": "node scripts/prisma.mjs generate && node scripts/prisma.mjs migrate deploy && react-router-serve ./build/server/index.js",
+    "start": "node scripts/prisma.mjs generate && node scripts/prisma.mjs migrate deploy && node scripts/serve.mjs",
     "docker-start": "npm run setup && npm run start",
     "setup": "node scripts/prisma.mjs generate && node scripts/prisma.mjs migrate deploy",
     "prisma:generate": "node scripts/prisma.mjs generate",

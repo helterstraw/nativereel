@@ -17,6 +17,9 @@ database.sqlite
 .env
 .env.*
 !.env.example
+.env.local
+.env.production
+.env.development
 
 /extensions/*/dist
 

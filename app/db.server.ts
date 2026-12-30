@@ -1,13 +1,13 @@
 import { PrismaClient } from "@prisma/client";
-import { isPostgresUrl, isPublishedHost } from "./lib/config";
+import { isHostedRuntime, isPostgresUrl } from "./lib/config";
 
 const building =
   process.env.npm_lifecycle_event === "build" ||
   process.env.npm_lifecycle_event === "typecheck";
 
-if (isPublishedHost() && !building && !isPostgresUrl(process.env.DATABASE_URL)) {
+if (isHostedRuntime() && !building && !isPostgresUrl(process.env.DATABASE_URL)) {
   throw new Error(
-    "Published NativeReel requires the platform Postgres DATABASE_URL. SQLite files do not persist on Grok Build.",
+    "Hosted NativeReel requires a Postgres DATABASE_URL. SQLite files do not persist on Grok Build or Render.",
   );
 }
 

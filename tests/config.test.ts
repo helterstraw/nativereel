@@ -30,4 +30,15 @@ describe("Shopify configuration", () => {
       }),
     ).toEqual(["SHOPIFY_APP_URL"]);
   });
+
+  it("rejects a localhost app URL on Render", () => {
+    expect(
+      missingShopifyEnv({
+        RENDER: "true",
+        SHOPIFY_API_KEY: "key",
+        SHOPIFY_API_SECRET: "secret",
+        SHOPIFY_APP_URL: "https://localhost",
+      }),
+    ).toEqual(["SHOPIFY_APP_URL"]);
+  });
 });

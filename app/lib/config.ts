@@ -12,7 +12,7 @@ export function missingShopifyEnv(
   );
   const appUrl = String(env.SHOPIFY_APP_URL || "").trim();
   if (
-    isPublishedHost(env) &&
+    isHostedRuntime(env) &&
     appUrl &&
     /localhost|127\.0\.0\.1/i.test(appUrl) &&
     !missing.includes("SHOPIFY_APP_URL")
@@ -30,6 +30,14 @@ export function isShopifyConfigured(
 
 export function isPublishedHost(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(String(env.CURSOR_APP_ID || "").trim());
+}
+
+export function isRenderHost(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(String(env.RENDER || "").trim());
+}
+
+export function isHostedRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
+  return isPublishedHost(env) || isRenderHost(env);
 }
 
 export function isPostgresUrl(url: string | undefined): boolean {

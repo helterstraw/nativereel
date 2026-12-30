@@ -2,7 +2,7 @@
 
 Shoppable product videos hosted on Shopify Files / CDN. Flat-rate plans, no view caps, no third-party video scripts, and a Theme App Extension that renders from metafields with no NativeReel server call on page load.
 
-This repository is the NativeReel Shopify app. Development-store testing is hosted on Grok Build. Do not use Fly.io or Render for this phase.
+This repository is the NativeReel Shopify app. For a free public host, use Render’s free web service with an external Neon Postgres database. See `docs/deploy-render-neon.md`.
 
 ## What you get
 
@@ -170,7 +170,7 @@ Grok Build hosting is the current test host. `cursor-app.json` declares Postgres
 
 Health check: `GET /health`.
 
-Fly.io and Render configs remain in the repo for a later host decision. They are not used for this testing phase.
+Render + Neon deploy steps are in `docs/deploy-render-neon.md`. Do not use Render’s free Postgres; it expires after 30 days. Use a Neon connection string for `DATABASE_URL`.
 
 ## Legal
 
