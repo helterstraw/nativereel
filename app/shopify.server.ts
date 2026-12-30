@@ -10,7 +10,7 @@ import prisma from "./db.server";
 import { isShopifyConfigured } from "./lib/config";
 
 export const DEFAULT_SCOPES =
-  "read_products,write_products,read_files,write_files";
+  "read_products,write_products,read_files,write_files,write_app_proxy";
 
 function createShopify() {
   return shopifyApp({

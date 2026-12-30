@@ -62,7 +62,7 @@ In the Render service, open **Environment** and set:
 | `SHOPIFY_API_SECRET` | Client secret from that app |
 | `SHOPIFY_APP_URL` | The Render origin, for example `https://nativereel.onrender.com` |
 | `DATABASE_URL` | The Neon **pooled** connection string from step 1 |
-| `SCOPES` | `read_products,write_products,read_files,write_files` |
+| `SCOPES` | `read_products,write_products,read_files,write_files,write_app_proxy` |
 | `SHOPIFY_BILLING_TEST` | `true` |
 
 `SHOPIFY_BILLING_TEST=true` keeps Shopify charges in test mode. Development stores also always create test charges. Set it to `false` only when you are ready to bill live merchants.
@@ -95,7 +95,7 @@ In the Dev Dashboard app configuration, enter:
 | Privacy policy | `APP_URL/legal/privacy` |
 | Terms | `APP_URL/legal/terms` |
 | Support | `APP_URL/support` |
-| Scopes | `read_products,write_products,read_files,write_files` |
+| Scopes | `read_products,write_products,read_files,write_files,write_app_proxy` |
 | App proxy prefix | `apps` |
 | App proxy subpath | `nativereel` |
 | App proxy URL | `APP_URL/proxy` |

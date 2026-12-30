@@ -1,19 +1,21 @@
 # NativeReel — Shopify app configuration
-# Fill client_id via `shopify app config link`. Do not commit secrets.
+# client_id is the public Client ID. Do not commit the client secret.
 
 name = "NativeReel"
-client_id = ""
-application_url = "https://localhost"
+client_id = "496a79ed857b7aa92d8b48985af84f1c"
+application_url = "https://nativereel-43l4.onrender.com"
 embedded = true
 
 [access_scopes]
-scopes = "read_products,write_products,read_files,write_files"
+# write_app_proxy is required to configure the app proxy.
+# https://shopify.dev/docs/apps/build/online-store/app-proxies
+scopes = "read_products,write_products,read_files,write_files,write_app_proxy"
 
 [auth]
 redirect_urls = [
-  "https://localhost/auth/callback",
-  "https://localhost/auth/shopify/callback",
-  "https://localhost/api/auth/callback"
+  "https://nativereel-43l4.onrender.com/auth/callback",
+  "https://nativereel-43l4.onrender.com/auth/shopify/callback",
+  "https://nativereel-43l4.onrender.com/api/auth/callback"
 ]
 
 [webhooks]
@@ -44,12 +46,12 @@ api_version = "2026-10"
   compliance_topics = ["shop/redact"]
 
 [app_proxy]
-url = "/proxy"
+url = "https://nativereel-43l4.onrender.com/proxy"
 subpath = "nativereel"
 prefix = "apps"
 
 [build]
-automatically_update_urls_on_dev = true
+automatically_update_urls_on_dev = false
 include_config_on_deploy = true
 
 # Storefront theme extension assets and the app proxy are served by Shopify.

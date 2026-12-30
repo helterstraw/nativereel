@@ -163,7 +163,7 @@ Grok Build hosting is the current test host. `cursor-app.json` declares Postgres
 
 1. `npm run build` generates the Prisma client, builds the React Router app, and applies migrations when `DATABASE_URL` is set.
 2. `npm start` regenerates the Prisma client, applies migrations, and serves `./build/server/index.js`.
-3. Bind `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, and `SHOPIFY_APP_URL` as app secrets. `SCOPES` defaults to `read_products,write_products,read_files,write_files`.
+3. Bind `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, and `SHOPIFY_APP_URL` as app secrets. `SCOPES` defaults to `read_products,write_products,read_files,write_files,write_app_proxy`. Deploy app configuration and the theme app extension with the steps in `docs/shopify-deploy.md`.
 4. Leave `SHOPIFY_BILLING_TEST` unset or `true` for development-store testing. Development stores always create Shopify test charges. Set `SHOPIFY_BILLING_TEST=false` only for live merchant billing.
 5. If the Shopify secrets are missing, the app still starts. `/health` and `/` show **Not configured**.
 6. After the public URL exists, put that origin into the Shopify Dev Dashboard (see `docs/dev-dashboard.md`) and set `SHOPIFY_APP_URL` to the same origin.
