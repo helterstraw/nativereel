@@ -1,7 +1,12 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { LegalLayout } from "../components/LegalLayout";
-import { LEGAL_UPDATED, supportEmail } from "../lib/legal";
+import {
+  DEVELOPER_COUNTRY,
+  DEVELOPER_NAME,
+  LEGAL_UPDATED,
+  supportEmail,
+} from "../lib/legal";
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   return { email: supportEmail() };
@@ -14,16 +19,16 @@ export default function PrivacyPage() {
       <p>Last updated: {LEGAL_UPDATED}</p>
       <p>
         This notice explains how NativeReel (“we”, “us”) handles information when
-        a Shopify merchant installs the NativeReel app. NativeReel is a UK
-        digital business service supplied to merchants. It is written to align
-        with the UK General Data Protection Regulation (UK GDPR) and the
-        expectations of the Information Commissioner’s Office (ICO).
+        a Shopify merchant installs the NativeReel app. NativeReel is supplied
+        by {DEVELOPER_NAME}, a company in the {DEVELOPER_COUNTRY}. It is written
+        to align with the UK General Data Protection Regulation (UK GDPR) and
+        the expectations of the Information Commissioner’s Office (ICO).
       </p>
       <h2>Who we are</h2>
       <p>
-        NativeReel provides shoppable product video widgets for Shopify stores.
-        For questions about this notice, contact{" "}
-        <a href={`mailto:${email}`}>{email}</a>.
+        {DEVELOPER_NAME} ({DEVELOPER_COUNTRY}) provides NativeReel, a shoppable
+        product video app for Shopify stores. For questions about this notice,
+        contact <a href={`mailto:${email}`}>{email}</a>.
       </p>
       <h2>What we collect</h2>
       <p>

@@ -133,7 +133,15 @@ export function mapShopifySubscriptionStatus(
 }
 
 export function billingTestFlag(env: NodeJS.ProcessEnv = process.env): boolean {
-  return String(env.SHOPIFY_BILLING_TEST || "").toLowerCase() === "true";
+  // Default to Shopify test charges unless live billing is explicitly enabled.
+  return String(env.SHOPIFY_BILLING_TEST ?? "true").toLowerCase() !== "false";
+}
+
+export function shouldCreateTestCharge(
+  partnerDevelopment: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return partnerDevelopment || billingTestFlag(env);
 }
 
 export function isPreviewShop(

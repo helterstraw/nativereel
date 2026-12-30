@@ -1,7 +1,12 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { LegalLayout } from "../components/LegalLayout";
-import { LEGAL_UPDATED, supportEmail } from "../lib/legal";
+import {
+  DEVELOPER_COUNTRY,
+  DEVELOPER_NAME,
+  LEGAL_UPDATED,
+  supportEmail,
+} from "../lib/legal";
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   return { email: supportEmail() };
@@ -14,8 +19,9 @@ export default function TermsPage() {
       <p>Last updated: {LEGAL_UPDATED}</p>
       <p>
         These terms govern use of NativeReel by Shopify merchants. NativeReel is
-        a business-to-business software service. If you install the app you
-        confirm that you are acting in the course of a business.
+        a business-to-business software service provided by {DEVELOPER_NAME}, a
+        company in the {DEVELOPER_COUNTRY}. If you install the app you confirm
+        that you are acting in the course of a business.
       </p>
       <h2>The service</h2>
       <p>
@@ -30,6 +36,8 @@ export default function TermsPage() {
         every 30 days and Pro is $19 USD every 30 days, each with a 14-day free
         trial unless a trial has already been used. Development stores may use
         preview mode. Shopify is the merchant of record for app charges.
+        VAT treatment for UK merchants is pending confirmation. These terms do
+        not state a VAT rate or a tax-inclusive price.
       </p>
       <h2>Merchant responsibilities</h2>
       <ul>
@@ -76,7 +84,8 @@ export default function TermsPage() {
       </p>
       <h2>Contact</h2>
       <p>
-        Support: <a href={`mailto:${email}`}>{email}</a>
+        {DEVELOPER_NAME}, {DEVELOPER_COUNTRY}. Support:{" "}
+        <a href={`mailto:${email}`}>{email}</a>
       </p>
     </LegalLayout>
   );

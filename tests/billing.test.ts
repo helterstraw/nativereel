@@ -3,6 +3,7 @@ import {
   PLANS,
   assertPlanSelection,
   billingTestFlag,
+  shouldCreateTestCharge,
   canUseFeature,
   isBillingActive,
   mapShopifySubscriptionStatus,
@@ -62,9 +63,20 @@ describe("subscription gating", () => {
     expect(mapShopifySubscriptionStatus("FROZEN")).toBe("FROZEN");
   });
 
-  it("reads the SHOPIFY_BILLING_TEST flag", () => {
+  it("reads the SHOPIFY_BILLING_TEST flag and defaults to test charges", () => {
     expect(billingTestFlag({ SHOPIFY_BILLING_TEST: "true" })).toBe(true);
     expect(billingTestFlag({ SHOPIFY_BILLING_TEST: "false" })).toBe(false);
+    expect(billingTestFlag({})).toBe(true);
+  });
+
+  it("uses test charges for development stores even if live billing is enabled", () => {
+    expect(
+      shouldCreateTestCharge(true, { SHOPIFY_BILLING_TEST: "false" }),
+    ).toBe(true);
+    expect(
+      shouldCreateTestCharge(false, { SHOPIFY_BILLING_TEST: "false" }),
+    ).toBe(false);
+    expect(shouldCreateTestCharge(false, {})).toBe(true);
   });
 
   it("labels self-serve upgrade and downgrade actions", () => {

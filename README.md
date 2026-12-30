@@ -2,7 +2,7 @@
 
 Shoppable product videos hosted on Shopify Files / CDN. Flat-rate plans, no view caps, no third-party video scripts, and a Theme App Extension that renders from metafields with no NativeReel server call on page load.
 
-This repository is the MVP app. It is **not** published to the Shopify App Store or a public host until the owner approves first launch.
+This repository is the NativeReel Shopify app. Development-store testing is hosted on Grok Build. Do not use Fly.io or Render for this phase.
 
 ## What you get
 
@@ -157,18 +157,20 @@ Local `shopify app dev` on a development store is exempt from allowlist rejectio
 
 Merchants can start a trial, upgrade, downgrade, cancel, or retry after a declined charge from **Billing**. Plan changes use Shopify `appSubscriptionCreate` with a replacement subscription. Cancel uses `appSubscriptionCancel`. Uninstall cancels billing and deletes shop data so a reinstall starts clean. Billing return URLs are built from the current request host (`/app/billing/confirm?shop=…`), not a hardcoded store URL.
 
-## Deploy (after owner approval)
+## Deploy on Grok Build
 
-Do not deploy until first-launch approval.
+Grok Build hosting is the current test host. `cursor-app.json` declares Postgres. The platform sets `DATABASE_URL`. Prisma session storage uses that database. SQLite is local-only.
 
-1. Provision Postgres and set `DATABASE_URL`.
-2. Set `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`, `SCOPES`, `SUPPORT_EMAIL`.
-3. Set `SHOPIFY_BILLING_TEST=false` on the live app.
-4. Deploy with `fly.toml` or `render.yaml`.
-5. Update `shopify.app.toml` `application_url` and redirect URLs, then `shopify app deploy` for the theme extension and config.
-6. Configure and enforce the Shopify IP allowlist using the Fly.io or Render steps above.
+1. `npm run build` generates the Prisma client, builds the React Router app, and applies migrations when `DATABASE_URL` is set.
+2. `npm start` regenerates the Prisma client, applies migrations, and serves `./build/server/index.js`.
+3. Bind `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, and `SHOPIFY_APP_URL` as app secrets. `SCOPES` defaults to `read_products,write_products,read_files,write_files`.
+4. Leave `SHOPIFY_BILLING_TEST` unset or `true` for development-store testing. Development stores always create Shopify test charges. Set `SHOPIFY_BILLING_TEST=false` only for live merchant billing.
+5. If the Shopify secrets are missing, the app still starts. `/health` and `/` show **Not configured**.
+6. After the public URL exists, put that origin into the Shopify Dev Dashboard (see `docs/dev-dashboard.md`) and set `SHOPIFY_APP_URL` to the same origin.
 
 Health check: `GET /health`.
+
+Fly.io and Render configs remain in the repo for a later host decision. They are not used for this testing phase.
 
 ## Legal
 

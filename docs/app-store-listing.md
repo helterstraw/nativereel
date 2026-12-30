@@ -1,5 +1,7 @@
 # NativeReel — App Store listing draft
 
+Developer: Strawberry Productions Ltd (United Kingdom)
+
 ## Listing title
 
 NativeReel: Shoppable Product Videos
@@ -39,7 +41,9 @@ The Theme App Extension reads reel configuration from app-owned metafields in Li
 - **Starter — $9 / month.** 14-day free trial. Unlimited Shopify-hosted videos and views. No watermarks. Single-product Add to Cart tagging.
 - **Pro — $19 / month.** 14-day free trial. Everything in Starter, plus multi-product tagging and click analytics.
 
-Development stores can preview NativeReel before approving a charge.
+VAT treatment for UK merchants is pending confirmation. Do not add a VAT rate or tax-inclusive price until that is confirmed.
+
+Development stores can preview NativeReel before approving a charge. Billing uses Shopify test charges on development stores.
 
 ## SEO keywords
 
@@ -89,9 +93,10 @@ Shopify public-app deadline: **15 January 2027**. Without an enforced allowlist,
 
 ## Public URLs to supply at listing
 
-Replace the host after first-launch deploy:
+Replace `APP_URL` with the published HTTPS origin:
 
-- Privacy: `https://YOUR_APP_HOST/legal/privacy`
-- Terms: `https://YOUR_APP_HOST/legal/terms`
-- Support: `https://YOUR_APP_HOST/support`
+- Privacy: `APP_URL/legal/privacy`
+- Terms: `APP_URL/legal/terms`
+- Support: `APP_URL/support`
 - FAQ / support email: value of `SUPPORT_EMAIL`
+- Developer: Strawberry Productions Ltd, United Kingdom

@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { LegalLayout } from "../components/LegalLayout";
-import { supportEmail } from "../lib/legal";
+import { DEVELOPER_COUNTRY, DEVELOPER_NAME, supportEmail } from "../lib/legal";
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   return { email: supportEmail() };
@@ -12,7 +12,8 @@ export default function SupportPage() {
   return (
     <LegalLayout title="Support">
       <p>
-        NativeReel support is available by email at{" "}
+        NativeReel is provided by {DEVELOPER_NAME} ({DEVELOPER_COUNTRY}).
+        Support is available by email at{" "}
         <a href={`mailto:${email}`}>{email}</a>. We aim to reply within two UK
         working days.
       </p>

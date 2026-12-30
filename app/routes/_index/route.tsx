@@ -1,18 +1,24 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { redirect, Form, useLoaderData } from "react-router";
 import { login } from "../../shopify.server";
+import { isShopifyConfigured, missingShopifyEnv } from "../../lib/config";
 import styles from "./styles.module.css";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
-  if (url.searchParams.get("shop")) {
+  const configured = isShopifyConfigured();
+  if (configured && url.searchParams.get("shop")) {
     throw redirect(`/app?${url.searchParams.toString()}`);
   }
-  return { showForm: Boolean(login) };
+  return {
+    showForm: configured && Boolean(login),
+    configured,
+    missing: missingShopifyEnv(),
+  };
 };
 
 export default function Index() {
-  const { showForm } = useLoaderData<typeof loader>();
+  const { showForm, configured, missing } = useLoaderData<typeof loader>();
 
   return (
     <div className={styles.index}>
@@ -22,6 +28,13 @@ export default function Index() {
           Shoppable product videos hosted on Shopify’s own CDN. Flat monthly
           pricing, no view caps, and no third-party video scripts.
         </p>
+        {!configured && (
+          <p className={styles.text}>
+            <strong>Not configured.</strong> Add Shopify app secrets before
+            installing on a store. Missing: {missing.join(", ")}. See{" "}
+            <a href="/health">/health</a>.
+          </p>
+        )}
         {showForm && (
           <Form className={styles.form} method="post" action="/auth/login">
             <label className={styles.label}>

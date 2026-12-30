@@ -21,8 +21,18 @@ export function resolveRequestOrigin(request: Request): string {
   return origin;
 }
 
+export function resolveAppOrigin(request: Request): string {
+  const configured = String(process.env.SHOPIFY_APP_URL || "")
+    .trim()
+    .replace(/\/$/, "");
+  if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) {
+    return configured;
+  }
+  return resolveRequestOrigin(request);
+}
+
 export function billingReturnUrl(request: Request, shop: string): string {
-  const url = new URL("/app/billing/confirm", `${resolveRequestOrigin(request)}/`);
+  const url = new URL("/app/billing/confirm", `${resolveAppOrigin(request)}/`);
   if (shop) {
     url.searchParams.set("shop", shop);
   }

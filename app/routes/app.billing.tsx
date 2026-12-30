@@ -16,7 +16,7 @@ import {
   PLANS,
   asPlanTier,
   assertPlanSelection,
-  billingTestFlag,
+  shouldCreateTestCharge,
   isActivePaidStatus,
   planActionLabel,
   subscriptionCreateVariables,
@@ -32,7 +32,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     settings: billing.settings,
     subscription: billing.subscription,
-    testMode: billingTestFlag() || billing.partnerDevelopment,
+    testMode: shouldCreateTestCharge(billing.partnerDevelopment),
     plans: [PLANS.STARTER, PLANS.PRO],
     declined: url.searchParams.get("declined") === "1" || billing.settings.billingStatus === "DECLINED",
     approved: url.searchParams.get("approved") === "1",
@@ -108,7 +108,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const variables = subscriptionCreateVariables({
     plan,
     returnUrl: billingReturnUrl(request, session.shop),
-    test: billingTestFlag() || billing.partnerDevelopment,
+    test: shouldCreateTestCharge(billing.partnerDevelopment),
     changingPlan,
   });
 
